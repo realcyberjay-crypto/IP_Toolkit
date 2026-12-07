@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP Toolkit</title>
+<meta name="description" content="Passive exposure check for public IPs: open ports, CVEs, routing, owner and abuse contact.">
+<style>
+/* Passive IP intelligence: no packets are sent to the target.
+   Sources (free, no key, called from the visitor's browser):
+   ports/hostnames/CPEs/CVEs  Shodan InternetDB   https://internetdb.shodan.io
+   CVE severity/EPSS/KEV      Shodan CVEDB        https://cvedb.shodan.io
+   BGP prefix/origin/RPKI     RIPEstat Data API   https://stat.ripe.net
+   reverse DNS                Google DNS-over-HTTPS https://dns.google
+   owner/abuse contact        RDAP via rdap.org
+   location/ASN               ipwho.is, fallback api.ip.sb */
+:root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:rgba(0,0,0,.08);--fill:rgba(0,0,0,.04);--blue:#0071e3;--red:#d70015;--orange:#c93400;--green:#248a3d;--redbg:rgba(215,0,21,.08);--orbg:rgba(201,52,0,.08);--grbg:rgba(36,138,61,.09)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f5f5f7;--sub:#a1a1a6;--line:rgba(255,255,255,.1);--fill:rgba(255,255,255,.07);--blue:#2997ff;--red:#ff453a;--orange:#ff9f0a;--green:#30d158;--redbg:rgba(255,69,58,.15);--orbg:rgba(255,159,10,.14);--grbg:rgba(48,209,88,.13)}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1180px;margin:0 auto;padding:clamp(28px,5vw,56px) clamp(16px,4vw,40px) 48px}
+.top{position:sticky;top:0;z-index:20;height:60px;display:flex;align-items:center;gap:12px;padding:0 16px;background:rgba(18,18,20,.86);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-bottom:.5px solid rgba(255,255,255,.08);color:#f5f5f7}
+.tile{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#4fa8ff,#0a5bd8);color:#fff;font:800 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 8px rgba(0,113,227,.35);text-decoration:none}
+.ttl{line-height:1.2;min-width:0;text-decoration:none;color:inherit}
+.ttl b{display:block;font-size:17px;font-weight:600;white-space:nowrap}
+.ttl span{display:block;font-size:12px;color:#a1a1a6;white-space:nowrap}
+.tbtn{min-height:38px;height:38px;padding:0 12px;border-radius:10px;background:transparent;color:#f5f5f7;display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;text-decoration:none}
+.tbtn:hover{background:rgba(255,255,255,.08)}
+.tbtn svg{width:18px;height:18px;flex:none}
+#sbt{color:#2997ff;padding:0 9px}
+.grow{flex:1}
+.myip{display:inline-flex;align-items:center;gap:10px;min-height:38px;height:38px;padding:0 6px 0 12px;border-radius:10px;background:rgba(255,255,255,.08);color:#f5f5f7;font-size:14px;max-width:min(520px,50vw)}
+.myip .dot{width:8px;height:8px;border-radius:50%;background:#30d158;flex:none;box-shadow:0 0 0 3px rgba(48,209,88,.2)}
+.myip .lab{color:#a1a1a6}
+.myip b{font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+.myip .where{color:#a1a1a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.myip button{min-height:28px;height:28px;padding:0 10px;border-radius:7px;background:rgba(255,255,255,.12);color:#f5f5f7;font-size:13px}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 60px)}
+.app.collapsed{grid-template-columns:0 minmax(0,1fr)}
+.app.collapsed .side{visibility:hidden;padding:0;border:0}
+.side{position:sticky;top:60px;height:calc(100vh - 60px);overflow:hidden;padding:26px 12px;border-right:.5px solid var(--line);background:rgba(236,236,240,.72);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+@media(prefers-color-scheme:dark){.side{background:rgba(28,28,30,.72)}}
+.brand{font-size:13px;font-weight:600;color:var(--sub);padding:0 12px 12px}
+.nav{display:grid;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
+.nav a:hover{background:var(--fill)}
+.nav a[aria-current=page]{background:var(--blue);color:#fff}
+.nav svg{width:18px;height:18px;flex:none}
+.sidefoot{position:absolute;left:24px;right:16px;bottom:22px;font-size:12px;color:var(--sub);line-height:1.5}
+@media(max-width:760px){
+  .app{display:block}
+  .side{position:sticky;top:60px;height:auto;padding:10px 16px;border-right:0;border-bottom:.5px solid var(--line);z-index:5}
+  .app.collapsed .side{visibility:visible;padding:10px 16px}
+  #sbt,.ttl span,.myip .lab,.myip .where,.tbtn .tx{display:none}
+  .myip{max-width:none}
+  .brand,.sidefoot{display:none}
+  .nav{display:flex;background:var(--fill);border-radius:11px;padding:3px;overflow-x:auto;scrollbar-width:none}
+  .nav a{flex:none;justify-content:center;min-height:36px;font-size:14px;border-radius:8px;padding:0 12px}
+  .nav svg{display:none}
+  .nav a[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+}
+h1{margin:0;font:700 clamp(32px,6vw,48px)/1.05 -apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;letter-spacing:-.025em}
+h2{margin:0 0 10px;font-size:20px;letter-spacing:-.01em}
+.lede{margin:8px 0 24px;color:var(--sub);font-size:17px;max-width:62ch}
+.box,.card{background:var(--card);border-radius:20px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 30px rgba(0,0,0,.05)}
+.card{padding:18px 18px 16px}
+textarea{width:100%;min-height:110px;resize:vertical;border:0;outline:0;background:var(--fill);border-radius:14px;padding:14px;font:16px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink)}
+textarea:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button{font:inherit;cursor:pointer;min-height:44px;padding:0 20px;border-radius:999px;border:0;color:var(--ink)}
+.primary{background:var(--blue);color:#fff;font-weight:600}
+.primary:disabled{opacity:.5;cursor:default}
+.ghost{background:var(--fill)}
+.hint{color:var(--sub);font-size:14px;margin-left:auto}
+.msg{margin:14px 2px 0;font-size:14px;color:var(--sub)}
+.msg.warn{color:var(--orange)}
+#results{display:grid;gap:14px;margin-top:22px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.ip{font:600 22px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:-.01em;overflow-wrap:anywhere}
+.where{color:var(--sub);font-size:15px}
+.state{margin-left:auto;font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--blue);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.verdict{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.flag{font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--fill);color:var(--sub)}
+.flag.r{background:var(--redbg);color:var(--red)}.flag.o{background:var(--orbg);color:var(--orange)}.flag.g{background:var(--grbg);color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:14px}
+.sec{background:var(--fill);border-radius:14px;padding:12px 14px}
+.sec h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--sub)}
+.sec p{margin:0;font-size:15px;overflow-wrap:anywhere}
+.sec p+p{margin-top:2px}
+.k{color:var(--sub)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 13px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:6px 9px;border-radius:999px;background:var(--card);border:.5px solid var(--line);white-space:nowrap}
+.chip small{font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:var(--sub);margin-left:4px}
+.chip.mg{border:1.5px solid var(--red)}.chip.rk{border:1.5px solid var(--orange)}
+.legend{font-size:12px;color:var(--sub);margin-top:8px}
+.none{color:var(--sub);font-size:14px}
+.err{color:var(--orange);font-size:14px}
+a{color:var(--blue)}
+.wide{grid-column:1/-1}
+.cves{width:100%;border-collapse:collapse;font-size:14px}
+.cves td{padding:7px 6px;border-top:.5px solid var(--line);vertical-align:top}
+.cves tr:first-child td{border-top:0}
+.cves td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cves a{text-decoration:none;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+.sev{display:inline-block;min-width:38px;text-align:center;font-weight:600;padding:2px 6px;border-radius:6px;font-size:12px}
+.s4{background:var(--redbg);color:var(--red)}.s3{background:var(--orbg);color:var(--orange)}.s2{background:var(--fill);color:var(--ink)}
+.kev{font-size:11px;font-weight:700;color:#fff;background:var(--red);border-radius:5px;padding:1px 5px;margin-left:6px}
+.sum{color:var(--sub);font-size:13px;display:block;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.more{background:none;padding:6px 0;min-height:36px;color:var(--blue);font-size:14px}
+footer{margin-top:36px;color:var(--sub);font-size:13px;line-height:1.6}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:stretch}
+.ipcard{background:linear-gradient(160deg,#0a84ff 0%,#0050c8 100%);color:#fff;border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:6px;box-shadow:0 10px 30px rgba(0,80,200,.25)}
+.ipcard .k2{font-size:13px;font-weight:600;opacity:.8}
+.ipcard .big{font:700 clamp(26px,4vw,38px)/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;margin:4px 0 8px}
+.ipcard dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 14px;font-size:15px}
+.ipcard dt{opacity:.75}.ipcard dd{margin:0;overflow-wrap:anywhere}
+.ipcard .row{margin-top:auto}
+.ipcard button{background:rgba(255,255,255,.18);color:#fff;font-weight:600}
+.ipcard button.w{background:#fff;color:#0050c8}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}
+.tool{display:block;background:var(--card);border-radius:18px;padding:16px;text-decoration:none;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 30px rgba(0,0,0,.05);transition:transform .15s}
+.tool:hover{transform:translateY(-2px)}
+.tool i{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--fill);color:var(--blue);margin-bottom:10px}
+.tool i svg{width:20px;height:20px}
+.tool b{display:block;font-size:16px}
+.tool span{display:block;font-size:14px;color:var(--sub);margin-top:2px}
+/* globe */
+.globe{position:relative;border-radius:22px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#0d1a33 0%,#03060d 70%);min-height:360px;margin-top:18px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.hero .globe{margin-top:0;min-height:320px}
+.globe .gc{position:absolute;inset:0}
+.globe .gwait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#a1a1a6;font-size:14px}
+.glegend{position:absolute;left:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#d2d2d7;pointer-events:none}
+.glegend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.gtip{background:rgba(28,28,30,.9);color:#f5f5f7;border-radius:10px;padding:6px 10px;font:500 13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;border:.5px solid rgba(255,255,255,.12)}
+.gtip b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.globe{min-height:300px}}
+/* shared */
+.how{display:flex;flex-wrap:wrap;gap:8px;list-style:none;counter-reset:s;margin:-8px 0 22px;padding:0}
+.how li{counter-increment:s;display:flex;gap:8px;align-items:baseline;flex:1 1 200px;background:var(--card);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.4;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.how li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;transform:translateY(-1px)}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--fill);padding:1px 5px;border-radius:5px}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:0 0 6px 4px}
+input.big{width:100%;min-height:48px;border:0;outline:0;background:var(--fill);border-radius:12px;padding:0 14px;font:17px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink)}
+select{min-height:44px;border:0;background:var(--fill);border-radius:10px;padding:0 12px;font:inherit;color:var(--ink)}
+.sm{min-height:36px;padding:0 14px;font-size:14px}
+.card+.card,.stats+.card{margin-top:14px}
+.cardhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.cardhead h2{margin:0 auto 0 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.stat{background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.stat span{display:block;font-size:12px;font-weight:600;color:var(--sub)}
+.stat b{display:block;font:600 16px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;margin-top:2px}
+.vline{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:.5px solid var(--line)}
+.vline:first-of-type{border-top:0}
+.vline span{font-size:14px;color:var(--sub)}
+.vline code{background:none;padding:0;font-size:14px;overflow-wrap:anywhere}
+.listout{display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto}
+.ok{color:var(--green)}
+.iocgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:22px}
+.iocgrid .card{margin:0}
+.ioclist{margin:0;padding:0;list-style:none;max-height:320px;overflow:auto;font:13px/1.9 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.ioclist small{font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:var(--sub);margin-left:6px}
+.seg{display:inline-flex;background:var(--fill);border-radius:11px;padding:3px;margin-top:14px}
+.seg button{min-height:34px;padding:0 18px;border-radius:8px;background:none;font-size:14px;font-weight:500}
+.seg button[aria-checked=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chipsel{display:flex;flex-wrap:wrap;gap:6px}
+.chipsel button{min-height:36px;padding:0 14px;font-size:14px;background:var(--fill)}
+.chipsel button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.ptable{width:100%;border-collapse:collapse;font-size:14px}
+.ptable th{text-align:left;font-size:12px;font-weight:600;color:var(--sub);padding:6px}
+.ptable td{padding:8px 6px;border-top:.5px solid var(--line);vertical-align:top}
+.ptable td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ptable .loc small{display:block;color:var(--sub);font-size:12px}
+.rip{white-space:nowrap}.rip code{background:none;padding:0;font-size:13px}
+.ipt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;vertical-align:1px}
+.bar{height:6px;border-radius:3px;background:var(--blue);min-width:2px;margin-top:5px}
+details.mtr summary{cursor:pointer;color:var(--blue);font-size:13px}
+/* Route Check */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+.fld label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:0 0 6px 4px}
+.fld input,.keyrow input{width:100%;min-height:48px;border:0;outline:0;background:var(--fill);border-radius:12px;padding:0 14px;font:17px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink)}
+.swap{width:48px;height:48px;padding:0;border-radius:50%;background:var(--fill);display:grid;place-items:center}
+.swap svg{width:20px;height:20px}
+.tg{display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
+.tg input{width:20px;height:20px;accent-color:var(--blue)}
+.keyrow{margin-top:10px;display:grid;gap:6px}
+.keyrow p{margin:0;font-size:13px;color:var(--sub)}
+#rout{display:grid;gap:14px;margin-top:22px}
+.dir{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.dir h2{margin:0;font-size:19px}
+.dir .k{font:500 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}
+.hop{background:var(--fill);border-radius:12px;padding:8px 11px;line-height:1.25;max-width:220px}
+.hop b{display:block;font:600 14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.hop span{display:block;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hop.end{background:none;border:1px dashed var(--line)}
+.hop.diff{box-shadow:inset 0 0 0 1.5px var(--orange)}
+.arr{color:var(--sub);font-size:14px}
+.note{margin:12px 0 0;font-size:13px;color:var(--sub)}
+.trace{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px}
+.trace th{text-align:left;font-size:12px;font-weight:600;color:var(--sub);padding:6px}
+.trace td{padding:6px;border-top:.5px solid var(--line);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.trace td.n{text-align:right;white-space:nowrap}
+.trace td.as{font-family:inherit;color:var(--sub)}
+.sub2{margin:16px 0 0;font-size:13px;font-weight:600;color:var(--sub)}
+.prov{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:4px;padding-left:2px}
+.an{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.an li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45}
+.an .flag{flex:none;font-size:12px;padding:3px 8px;min-width:58px;text-align:center}
+.hn{display:block;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+@media(max-width:600px){.vline{grid-template-columns:1fr auto}.vline span{grid-column:1/-1}.ptable .hide{display:none}.hint,.state{margin-left:0;width:100%}.cves .ep{display:none}
+  .pair{grid-template-columns:1fr}.swap{justify-self:center;transform:rotate(90deg)}.trace td.as{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="tile" href="#home" aria-label="IP Toolkit home">IPT</a>
+  <a class="ttl" href="#home"><b>IP Toolkit</b><span>CyberJay Field Notes · free network tools</span></a>
+  <button class="tbtn" id="sbt" type="button" aria-label="Show or hide the sidebar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
+  <span class="grow"></span>
+  <div class="myip" id="myip" title="Your public IP address, as websites see it"><span class="dot"></span><span class="lab">Your IP</span><b id="myipv">checking…</b><span class="where" id="myipw"></span><button type="button" id="myipc" hidden>Copy</button></div>
+  <a class="tbtn" href="https://realcyberjay-crypto.github.io/Where_Am_I_Field_Toolkit/" target="_blank" rel="noopener" title="Where Am I · Field Toolkit (offline)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span class="tx">Where Am I</span></a>
+  <a class="tbtn" href="#home" id="homebtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg><span class="tx">Home</span></a>
+</header>
+<div class="app" id="app">
+<nav class="side" aria-label="Tools">
+  <div class="brand">IP Toolkit</div>
+  <div class="nav">
+    <a href="#lookup" id="n-lookup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>IP Lookup</a>
+    <a href="#route" id="n-route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>Route Check</a>
+    <a href="#subnet" id="n-subnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Subnet Calculator</a>
+    <a href="#ioc" id="n-ioc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg>IOC Extractor</a>
+    <a href="#ping" id="n-ping"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5"/></svg>Global Ping</a>
+  </div>
+  <p class="sidefoot">Free tools for network and security engineers. Lookups are passive; only Route Check and Global Ping send test traffic, from public probes.</p>
+</nav>
+<main>
+<section id="v-home" hidden>
+  <h1>IP Toolkit</h1>
+  <p class="lede">Free, browser-based tools for network and security engineers: check what the internet sees on an IP, compare forward and return routes, do subnet math, pull IOCs out of alerts and test reachability from around the world.</p>
+  <div class="hero">
+    <div class="ipcard">
+      <span class="k2">Your public IP</span>
+      <span class="big" id="hip">checking…</span>
+      <dl id="hdl"></dl>
+      <div class="row"><button type="button" class="w" id="hlook">Look up my IP</button><button type="button" id="hcopy">Copy</button></div>
+    </div>
+    <div class="globe" id="g-home"><div class="gc"></div><span class="gwait">Loading globe…</span></div>
+  </div>
+  <div class="tools">
+    <a class="tool" href="#lookup"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></i><b>IP Lookup</b><span>Open ports, CVEs, routing, owner and abuse contact for up to 50 IPs.</span></a>
+    <a class="tool" href="#route"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg></i><b>Route Check</b><span>Forward and return AS paths, traceroutes and detour detection.</span></a>
+    <a class="tool" href="#subnet"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></i><b>Subnet Calculator</b><span>Masks, wildcards, vendor lines, split, summarize and overlaps.</span></a>
+    <a class="tool" href="#ioc"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg></i><b>IOC Extractor</b><span>Pull IPs, domains, URLs, hashes and CVEs out of any text.</span></a>
+    <a class="tool" href="#ping"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5"/></svg></i><b>Global Ping</b><span>Ping, MTR or HTTP from probes around the world.</span></a>
+  </div>
+</section>
+
+<section id="v-lookup">
+  <h1>IP Lookup</h1>
+  <p class="lede">Paste public IP addresses to check what the internet can see: open ports, known CVEs, routing, owner and abuse contact. Nothing is sent to the IPs themselves.</p>
+  <ol class="how"><li>Paste one or more public IPs, or any text containing them.</li><li>Click Look up.</li><li>Read the flags under each IP, then download or copy the CSV.</li></ol>
+
+  <form class="box" id="f">
+    <label for="ips" style="position:absolute;left:-9999px">IP addresses</label>
+    <textarea id="ips" spellcheck="false" autocomplete="off" placeholder="203.0.113.10, 198.51.100.7&#10;or paste any text, log lines or a list"></textarea>
+    <div class="row">
+      <button class="primary" id="go" type="submit">Look up</button>
+      <button class="ghost" id="csv" type="button" hidden>Download CSV</button>
+      <button class="ghost" id="copy" type="button" hidden>Copy CSV</button>
+      <span class="hint">Up to 50 IPs. IPv4 and IPv6.</span>
+    </div>
+    <p class="msg" id="msg" hidden></p>
+  </form>
+
+  <div class="globe" id="g-lookup" hidden><div class="gc"></div><span class="gwait">Loading globe…</span><div class="glegend"><span><i style="background:#ff453a"></i>Problem</span><span><i style="background:#ff9f0a"></i>Check</span><span><i style="background:#30d158"></i>No high-risk exposure</span><span><i style="background:#8e8e93"></i>Still loading</span></div></div>
+  <section id="results" aria-live="polite"></section>
+</section>
+
+<section id="v-route" hidden>
+  <h1>Route Check</h1>
+  <p class="lede">Compare the path from source to destination with the return path. Swap them any time. BGP AS paths come from public route collectors; turn on traceroute for hop-by-hop paths and an automatic check for detours and other non-optimal routing.</p>
+  <ol class="how"><li>Enter a source and a destination public IP.</li><li>Optionally turn on Hop-by-hop traceroute.</li><li>Click Check route. Use the swap button to flip direction.</li></ol>
+  <form class="box" id="rf">
+    <div class="pair">
+      <div class="fld"><label for="rsrc">Source</label><input id="rsrc" spellcheck="false" autocomplete="off" placeholder="203.0.113.10"></div>
+      <button type="button" class="swap" id="swap" aria-label="Swap source and destination"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg></button>
+      <div class="fld"><label for="rdst">Destination</label><input id="rdst" spellcheck="false" autocomplete="off" placeholder="198.51.100.7"></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="rgo" type="submit">Check route</button>
+      <label class="tg"><input type="checkbox" id="rtr"> Hop-by-hop traceroute</label>
+    </div>
+    <div class="prov" id="prov" hidden role="radiogroup" aria-label="Traceroute provider">
+      <label class="tg"><input type="radio" name="prov" id="p-gp" checked> Globalping <span class="k" style="font-size:13px">free, no key</span></label>
+      <label class="tg"><input type="radio" name="prov" id="p-atlas"> RIPE Atlas <span class="k" style="font-size:13px">your key, more probes</span></label>
+    </div>
+    <div class="keyrow" id="keyrow" hidden>
+      <label for="akey" class="k" style="font-size:13px;font-weight:600">RIPE Atlas API key</label>
+      <input id="akey" type="password" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+      <p>Create a free account at <a href="https://atlas.ripe.net">atlas.ripe.net</a>, then an API key with permission to create measurements. The key is saved only in this browser. Each run starts two one-off traceroutes and uses Atlas credits. <button type="button" class="more" id="forget" style="min-height:0;padding:0">Forget key</button></p>
+    </div>
+    <p class="msg" id="rmsg" hidden></p>
+  </form>
+  <div class="globe" id="g-route" hidden><div class="gc"></div><span class="gwait">Loading globe…</span><div class="glegend"><span><i style="background:#0a84ff"></i>Source</span><span><i style="background:#bf5af2"></i>Destination</span><span><i style="background:#ffd60a"></i>Traceroute probe</span></div></div>
+  <section id="rout" aria-live="polite"></section>
+</section>
+
+<section id="v-subnet" hidden>
+  <h1>Subnet Calculator</h1>
+  <p class="lede">Work out network, broadcast, usable range, mask and wildcard for any subnet, with lines ready for Cisco, FortiGate, Palo Alto and Check Point. Split a block into smaller subnets, or summarize a list and check it for overlaps. Runs entirely in your browser.</p>
+  <ol class="how"><li>Type a subnet like <code>10.1.2.3/26</code>, <code>10.1.2.3 255.255.255.192</code> or an IPv6 prefix.</li><li>Pick a smaller prefix under Split to carve it up.</li><li>Paste a list under Summarize to merge it and find overlaps.</li></ol>
+  <div class="box">
+    <label class="lbl" for="sn">Subnet</label>
+    <input class="big" id="sn" spellcheck="false" autocomplete="off" placeholder="10.1.2.3/26" value="10.1.2.3/26">
+    <p class="msg warn" id="snmsg" hidden></p>
+  </div>
+  <div class="stats" id="snout"></div>
+  <div class="card" id="snvend"></div>
+  <div class="card">
+    <div class="cardhead"><h2>Split</h2><label class="lbl" for="snsplit" style="margin:0">into</label><select id="snsplit"></select><button class="ghost sm" type="button" id="splitcopy">Copy</button></div>
+    <div id="splitout" class="listout"></div>
+  </div>
+  <div class="card">
+    <div class="cardhead"><h2>Summarize and check overlaps</h2></div>
+    <textarea id="sumin" spellcheck="false" placeholder="10.0.0.0/24&#10;10.0.1.0/24&#10;10.0.2.0/23&#10;192.168.1.10"></textarea>
+    <div class="row"><button class="primary" type="button" id="sumgo">Summarize</button><button class="ghost" type="button" id="sumcopy" hidden>Copy result</button><span class="hint">IPv4. Single IPs count as /32.</span></div>
+    <div id="sumout"></div>
+  </div>
+</section>
+
+<section id="v-ioc" hidden>
+  <h1>IOC Extractor</h1>
+  <p class="lede">Pulls indicators out of any text: alerts, emails, logs or threat reports. You get IPs, domains, URLs, email addresses, file hashes and CVE IDs, with duplicates removed and defanged text like <code>1.2.3[.]4</code> or <code>hxxp://</code> understood. Nothing leaves your browser.</p>
+  <ol class="how"><li>Paste the text.</li><li>Click Extract.</li><li>Copy a group, defang it for sharing, or send the public IPs straight to IP Lookup.</li></ol>
+  <div class="box">
+    <label class="lbl" for="iocin" style="position:absolute;left:-9999px">Text to scan</label>
+    <textarea id="iocin" spellcheck="false" placeholder="Paste an alert, email, log or report here" style="min-height:160px"></textarea>
+    <div class="row">
+      <button class="primary" type="button" id="iocgo">Extract</button>
+      <label class="tg"><input type="checkbox" id="iocdef"> Defang output</label>
+      <label class="tg"><input type="checkbox" id="iocpriv"> Include private IPs</label>
+      <button class="ghost" type="button" id="iocsend" hidden>Look up public IPs</button>
+      <button class="ghost" type="button" id="ioccsv" hidden>Download CSV</button>
+    </div>
+  </div>
+  <div id="iocout" class="iocgrid"></div>
+</section>
+
+<section id="v-ping" hidden>
+  <h1>Global Ping</h1>
+  <p class="lede">Tests a host from real probes around the world, so you can see whether a customer's site, VPN or public IP is reachable from other regions and how fast. Uses Globalping: free, no key, 250 tests per hour per visitor.</p>
+  <ol class="how"><li>Enter an IP, hostname or URL.</li><li>Choose Ping, MTR (loss per hop) or HTTP, and where to test from.</li><li>Click Run. Results arrive in a few seconds, slowest first.</li></ol>
+  <form class="box" id="pf">
+    <label class="lbl" for="pt">Target</label>
+    <input class="big" id="pt" spellcheck="false" autocomplete="off" placeholder="vpn.example.com, 203.0.113.10 or https://example.com">
+    <div class="seg" role="radiogroup" aria-label="Test type" id="ptype">
+      <button type="button" data-t="ping" aria-checked="true" role="radio">Ping</button>
+      <button type="button" data-t="mtr" aria-checked="false" role="radio">MTR</button>
+      <button type="button" data-t="http" aria-checked="false" role="radio">HTTP</button>
+    </div>
+    <p class="lbl" style="margin-top:14px">Test from</p>
+    <div class="chipsel" id="ploc"></div>
+    <div class="row" style="align-items:flex-end">
+      <div style="flex:1 1 240px"><label class="lbl" for="pcustom">Or type locations</label><input class="big" id="pcustom" spellcheck="false" placeholder="Germany, London, AS7922, Comcast" style="font-family:inherit;font-size:16px"></div>
+      <div><label class="lbl" for="pn">Probes</label><select id="pn"><option>3</option><option selected>6</option><option>10</option><option>20</option></select></div>
+      <button class="primary" id="pgo" type="submit">Run</button>
+    </div>
+    <p class="msg" id="pmsg" hidden></p>
+  </form>
+  <div class="globe" id="g-ping" hidden><div class="gc"></div><span class="gwait">Loading globe…</span><div class="glegend"><span><i style="background:#30d158"></i>Under 80 ms</span><span><i style="background:#ff9f0a"></i>80–200 ms</span><span><i style="background:#ff453a"></i>Over 200 ms or failed</span><span><i style="background:#ffffff"></i>Target</span></div></div>
+  <div id="pout"></div>
+</section>
+
+  <footer>
+    Ports, hostnames, product detection and CVEs come from <a href="https://internetdb.shodan.io">Shodan InternetDB</a>: what Shodan's scanners last saw, not a live scan. CVE scores, EPSS and the CISA KEV flag come from <a href="https://cvedb.shodan.io">Shodan CVEDB</a>, and CVEs are matched by product version, so treat them as leads to verify. Routing and RPKI come from <a href="https://stat.ripe.net">RIPEstat</a>, reverse DNS from <a href="https://dns.google">Google Public DNS</a>, owner and abuse contact from <a href="https://about.rdap.org">RDAP</a>, location from <a href="https://ipwho.is">ipwho.is</a> or <a href="https://ip.sb/api/">IP.SB</a> (city is approximate).
+    Route Check uses RIPEstat (prefix-overview, bgp-state, asn-neighbours, as-overview) with traceroutes from <a href="https://globalping.io">Globalping</a> (free, no key) or <a href="https://atlas.ripe.net">RIPE Atlas</a> (your key).
+  </footer>
+</main>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MAX=50,CONC=3;
+const SVC={21:'ftp',22:'ssh',23:'telnet',25:'smtp',53:'dns',80:'http',110:'pop3',111:'rpc',123:'ntp',135:'msrpc',137:'netbios',139:'netbios',143:'imap',161:'snmp',179:'bgp',256:'cp-mgmt',257:'cp-log',264:'cp-topology',389:'ldap',443:'https',445:'smb',465:'smtps',500:'ike',514:'syslog',541:'fortimgr',587:'submission',636:'ldaps',830:'netconf',993:'imaps',995:'pop3s',1194:'openvpn',1433:'mssql',1521:'oracle',1723:'pptp',1883:'mqtt',2049:'nfs',3306:'mysql',3389:'rdp',4433:'vpn-portal',4434:'cp-portal',4443:'https-alt',4500:'ipsec-nat',5060:'sip',5432:'postgres',5900:'vnc',5985:'winrm',5986:'winrm',6379:'redis',8013:'forti-ems',8080:'http-alt',8443:'https-alt',8888:'http-alt',9200:'elastic',10443:'sslvpn',18190:'cp-cpmi',18191:'cp-cpd',18192:'cp-amon',18264:'cp-ica',19009:'cp-cpm',27017:'mongodb'};
+// Management / control plane that should rarely face the internet
+const MGMT=new Set([22,23,161,179,256,257,264,541,830,5985,5986,8013,18190,18191,18192,18264,19009,3389,5900]);
+// Data services that are risky when exposed
+const RISKY=new Set([21,135,137,139,445,1433,1521,2049,3306,5432,6379,9200,27017,111,1723]);
+const VENDORS=[['fortinet','Fortinet'],['checkpoint','Check Point'],['check_point','Check Point'],['paloaltonetworks','Palo Alto Networks'],['cisco','Cisco'],['f5','F5'],['sonicwall','SonicWall'],['juniper','Juniper'],['citrix','Citrix'],['ivanti','Ivanti'],['pulsesecure','Pulse Secure'],['sophos','Sophos'],['watchguard','WatchGuard'],['mikrotik','MikroTik'],['microsoft','Microsoft'],['openbsd','OpenBSD']];
+
+// ---------- parsing ----------
+const V4=/\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g;
+function v6(text){
+  return (text.match(/[0-9a-f:]{2,39}/gi)||[]).filter(t=>{
+    const c=(t.match(/:/g)||[]).length;if(c<2||!(t.includes('::')||c===7))return false;
+    try{new URL('http://['+t+']');return true}catch{return false}
+  });
+}
+function privateV4(ip){
+  const [a,b]=ip.split('.').map(Number);
+  return a===10||a===127||a===0||a>=224||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===169&&b===254)||(a===100&&b>=64&&b<=127)||(a===192&&b===0)||(a===198&&(b===18||b===19));
+}
+function privateV6(ip){const s=ip.toLowerCase();return s==='::1'||/^fe[89ab]/.test(s)||/^f[cdf]/.test(s)||s.startsWith('2001:db8')}
+function parse(text){
+  const found=[...(text.match(V4)||[]),...v6(text)];
+  const seen=new Set(),pub=[],skipped=[];
+  for(const ip of found){const k=ip.toLowerCase();if(seen.has(k))continue;seen.add(k);(ip.includes(':')?privateV6(ip):privateV4(ip))?skipped.push(ip):pub.push(ip)}
+  return {pub,skipped};
+}
+function expand6(ip){
+  let [h,t]=ip.toLowerCase().split('::');const hs=h?h.split(':'):[],ts=t!==undefined&&t?t.split(':'):[];
+  const fill=t===undefined?[]:Array(8-hs.length-ts.length).fill('0');
+  return [...hs,...fill,...ts].map(x=>x.padStart(4,'0'));
+}
+function ptrName(ip){
+  return ip.includes(':')?expand6(ip).join('').split('').reverse().join('.')+'.ip6.arpa':ip.split('.').reverse().join('.')+'.in-addr.arpa';
+}
+function sameIP(a,b){return a.includes(':')&&b.includes(':')?expand6(a).join('')===expand6(b).join(''):a===b}
+function product(cpe){
+  // cpe:/o:fortinet:fortios:7.2.4  or  cpe:2.3:o:fortinet:fortios:7.2.4:*...
+  const p=cpe.replace(/^cpe:(2\.3:|\/)/,'').split(':');
+  const NAMES={fortios:'FortiOS','pan-os':'PAN-OS',pan_os:'PAN-OS',openssh:'OpenSSH',gaia_os:'Gaia OS',adaptive_security_appliance_software:'ASA Software',ios_xe:'IOS XE','big-ip_local_traffic_manager':'BIG-IP LTM',nginx:'nginx',http_server:'HTTP Server',iis:'IIS'};
+  const nice=s=>NAMES[(s||'').toLowerCase()]||(s||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  return {vendor:p[1]||'',name:nice(p[2]),ver:p[3]&&p[3]!=='*'&&p[3]!=='-'?p[3]:''};
+}
+
+// ---------- fetch helpers ----------
+async function getJSON(url,ms=12000){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);
+  try{const r=await fetch(url,{signal:ctl.signal});
+    if(r.status===404)return {__notFound:true};
+    if(r.status===429)throw new Error('rate limited, try again shortly');
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return await r.json();
+  }catch(e){throw new Error(e.name==='AbortError'?'timed out':e.message==='Failed to fetch'||e.name==='TypeError'?'blocked or offline':e.message)}
+  finally{clearTimeout(t)}
+}
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}}))}
+
+// ---------- sources ----------
+async function ports(ip){
+  const d=await getJSON('https://internetdb.shodan.io/'+encodeURIComponent(ip));
+  if(d.__notFound)return {ports:[],hostnames:[],vulns:[],tags:[],cpes:[]};
+  return {ports:(d.ports||[]).sort((a,b)=>a-b),hostnames:d.hostnames||[],vulns:d.vulns||[],tags:d.tags||[],cpes:d.cpes||[]};
+}
+const cveCache=new Map();
+function cve(id){
+  if(!cveCache.has(id))cveCache.set(id,getJSON('https://cvedb.shodan.io/cve/'+encodeURIComponent(id)).then(d=>d.__notFound?{id}:{id,cvss:d.cvss_v3??d.cvss??null,epss:d.epss??null,kev:!!d.kev,ransom:!!d.ransomware_campaign&&d.ransomware_campaign!=='Unknown',sum:d.summary||''}));
+  return cveCache.get(id);
+}
+async function cves(ids){
+  const list=ids.slice(0,60),out=[];let failed=0;
+  await pool(list,6,async id=>{try{out.push(await cve(id))}catch{failed++;out.push({id})}});
+  out.sort((a,b)=>(b.kev-a.kev)||((b.cvss??-1)-(a.cvss??-1))||((b.epss??0)-(a.epss??0)));
+  return {list:out,total:ids.length,failed};
+}
+async function routing(ip){
+  const app='&sourceapp=ip-lookup-page';
+  const d=await getJSON('https://stat.ripe.net/data/prefix-overview/data.json?resource='+encodeURIComponent(ip)+app);
+  const x=d.data||{};const asns=x.asns||[];
+  const r={announced:!!x.announced,prefix:x.resource&&String(x.resource).includes('/')?x.resource:'',asns,rpki:null};
+  if(r.announced&&r.prefix&&asns.length){
+    try{
+      const v=await getJSON(`https://stat.ripe.net/data/rpki-validation/data.json?resource=AS${asns[0].asn}&prefix=${encodeURIComponent(r.prefix)}${app}`);
+      r.rpki=(v.data&&v.data.status)||'unknown';
+    }catch{r.rpki='lookup failed'}
+  }
+  return r;
+}
+async function rdns(ip){
+  const d=await getJSON('https://dns.google/resolve?name='+encodeURIComponent(ptrName(ip))+'&type=PTR');
+  const names=(d.Answer||[]).filter(a=>a.type===12).map(a=>a.data.replace(/\.$/,''));
+  if(!names.length)return {names:[],fcrdns:null};
+  let fc=false;
+  try{const f=await getJSON('https://dns.google/resolve?name='+encodeURIComponent(names[0])+'&type='+(ip.includes(':')?'AAAA':'A'));
+    fc=(f.Answer||[]).some(a=>sameIP(a.data,ip))}catch{fc=null}
+  return {names,fcrdns:fc};
+}
+async function geo(ip){
+  try{
+    const d=await getJSON('https://ipwho.is/'+encodeURIComponent(ip));
+    if(d.success===false)throw new Error(d.message||'lookup failed');
+    return {country:d.country,cc:d.country_code,region:d.region,city:d.city,asn:d.connection&&d.connection.asn,isp:d.connection&&(d.connection.isp||d.connection.org),tz:d.timezone&&d.timezone.id,lat:d.latitude,lon:d.longitude};
+  }catch(e){
+    const d=await getJSON('https://api.ip.sb/geoip/'+encodeURIComponent(ip));
+    return {country:d.country,cc:d.country_code,region:d.region,city:d.city,asn:d.asn,isp:d.isp||d.organization||d.asn_organization,tz:d.timezone,lat:d.latitude,lon:d.longitude};
+  }
+}
+function vcard(ent){
+  const out={};const v=ent&&ent.vcardArray&&ent.vcardArray[1];if(!v)return out;
+  for(const [name,params,,val] of v){
+    if(name==='fn')out.name=val;
+    if(name==='org'&&!out.org)out.org=Array.isArray(val)?val.join(' '):val;
+    if(name==='email'&&!out.email)out.email=val;
+    if(name==='tel'&&!out.phone)out.phone=String(val).replace(/^tel:/,'');
+    if(name==='adr'){const lbl=params&&params.label;out.addr=lbl?String(lbl).replace(/\n/g,', '):Array.isArray(val)?val.flat().filter(Boolean).join(', '):''}
+  }
+  return out;
+}
+function walk(ents,fn){for(const e of ents||[]){fn(e);walk(e.entities,fn)}}
+async function rdap(ip){
+  const d=await getJSON('https://rdap.org/ip/'+encodeURIComponent(ip),15000);
+  if(d.__notFound)throw new Error('no registry record');
+  let owner=null,abuse=null;
+  walk(d.entities,e=>{const r=e.roles||[];
+    if(!abuse&&r.includes('abuse'))abuse={...vcard(e),handle:e.handle};
+    if(!owner&&(r.includes('registrant')||r.includes('administrative')))owner={...vcard(e),handle:e.handle};});
+  const cidr=(d.cidr0_cidrs||[]).map(c=>(c.v4prefix||c.v6prefix)+'/'+c.length).join(', ');
+  const p43=d.port43||'';
+  const rir=/arin/i.test(p43)?'ARIN':/ripe/i.test(p43)?'RIPE NCC':/apnic/i.test(p43)?'APNIC':/lacnic/i.test(p43)?'LACNIC':/afrinic/i.test(p43)?'AFRINIC':p43;
+  return {net:d.name,handle:d.handle,range:d.startAddress&&d.endAddress?d.startAddress+' – '+d.endAddress:'',cidr,owner,abuse,rir,
+    updated:(d.events||[]).find(e=>e.eventAction==='last changed')?.eventDate?.slice(0,10)||''};
+}
+
+// ---------- verdict ----------
+function verdict(r){
+  const f=[],p=r.ports&&!r.ports.err?r.ports:null,c=r.cves&&!r.cves.err?r.cves:null,rt=r.routing&&!r.routing.err?r.routing:null;
+  if(p){
+    const mg=p.ports.filter(x=>MGMT.has(x)),rk=p.ports.filter(x=>RISKY.has(x));
+    if(mg.length)f.push(['r',`Management exposed: ${mg.map(x=>SVC[x]||x).join(', ')}`]);
+    if(rk.length)f.push(['o',`Risky services: ${rk.map(x=>SVC[x]||x).join(', ')}`]);
+  }
+  if(c){
+    const kev=c.list.filter(x=>x.kev).length,crit=c.list.filter(x=>(x.cvss??0)>=9).length;
+    if(kev)f.push(['r',`${kev} known-exploited CVE${kev>1?'s':''} (KEV)`]);
+    if(crit)f.push(['o',`${crit} critical CVE${crit>1?'s':''}`]);
+  }
+  if(rt){
+    if(!rt.announced)f.push(['o','Not announced in BGP']);
+    else if(rt.rpki&&String(rt.rpki).startsWith('invalid'))f.push(['r','RPKI invalid']);
+  }
+  if(r.done&&!f.length&&p)f.push(['g',p.ports.length?'No high-risk exposure seen':'No open ports seen']);
+  return f;
+}
+
+// ---------- rendering ----------
+const results=[];
+const sec=(t,b,w)=>`<div class="sec${w?' wide':''}"><h3>${t}</h3>${b}</div>`;
+const loading='<p class="none">Loading…</p>';
+const fail=e=>`<p class="err">Couldn't load: ${esc(e)}</p>`;
+function cveHTML(c,showAll){
+  if(!c)return loading;if(c.err)return fail(c.err);
+  const rows=(showAll?c.list:c.list.slice(0,8)).map(x=>{
+    const s=x.cvss,cls=s==null?'s2':s>=9?'s4':s>=7?'s3':'s2';
+    return `<tr><td><a href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(x.id)}">${esc(x.id)}</a>${x.kev?'<span class="kev">KEV</span>':''}${x.ransom?'<span class="kev" style="background:var(--orange)">Ransomware</span>':''}${x.sum?`<span class="sum">${esc(x.sum)}</span>`:''}</td>
+    <td class="n"><span class="sev ${cls}">${s==null?'n/a':Number(s).toFixed(1)}</span></td><td class="n ep">${x.epss==null?'':'EPSS '+(x.epss*100).toFixed(1)+'%'}</td></tr>`}).join('');
+  return `<table class="cves">${rows}</table>${!showAll&&c.list.length>8?`<button class="more" data-all="1">Show all ${c.list.length}</button>`:''}${c.total>c.list.length?`<p class="legend">Showing the first ${c.list.length} of ${c.total}.</p>`:''}${c.failed?`<p class="legend">Scores unavailable for ${c.failed}.</p>`:''}`;
+}
+function render(r){
+  const el=$('c'+r.i);if(!el)return;
+  const g=r.geo,p=r.ports,o=r.rdap,rt=r.routing,dn=r.rdns;
+  const where=g&&!g.err?[g.city,g.region,g.country].filter(Boolean).join(', '):'';
+  let prods='';
+  if(p&&!p.err&&p.cpes.length){
+    const ps=p.cpes.map(product).filter(x=>x.name);
+    const dev=ps.find(x=>VENDORS.some(([v])=>x.vendor===v));
+    const vn=dev&&VENDORS.find(([v])=>dev.vendor===v)[1];
+    prods=`<p style="margin-top:8px"><span class="k">Detected:</span> ${dev?`<strong>${esc(vn)} ${esc(dev.name.replace(new RegExp('^'+vn+'\\s*','i'),''))}${dev.ver?' '+esc(dev.ver):''}</strong>${ps.length>1?', ':''}`:''}${ps.filter(x=>x!==dev).slice(0,6).map(x=>esc(x.name+(x.ver?' '+x.ver:''))).join(', ')}</p>`;
+  }
+  let portsHTML=loading;
+  if(p&&p.err)portsHTML=fail(p.err)+`<p><a href="https://internetdb.shodan.io/${encodeURIComponent(r.ip)}">Open InternetDB result</a></p>`;
+  else if(p){
+    portsHTML=p.ports.length?`<div class="chips">${p.ports.map(x=>`<span class="chip${MGMT.has(x)?' mg':RISKY.has(x)?' rk':''}">${x}${SVC[x]?`<small>${SVC[x]}</small>`:''}</span>`).join('')}</div>`:'<p class="none">No open ports seen by Shodan.</p>';
+    portsHTML+=prods;
+    if(p.hostnames.length)portsHTML+=`<p><span class="k">Hostnames:</span> ${p.hostnames.slice(0,8).map(esc).join(', ')}${p.hostnames.length>8?` +${p.hostnames.length-8} more`:''}</p>`;
+    if(p.tags.length)portsHTML+=`<p><span class="k">Tags:</span> ${p.tags.map(esc).join(', ')}</p>`;
+    if(p.ports.some(x=>MGMT.has(x)||RISKY.has(x)))portsHTML+='<p class="legend">Red outline: management or control plane. Orange: risky data service.</p>';
+  }
+  const rtHTML=!rt?loading:rt.err?fail(rt.err):!rt.announced?'<p>Not announced in BGP</p>':`<p><span class="k">Prefix:</span> ${esc(rt.prefix)}</p>${rt.asns.map(a=>`<p><span class="k">Origin:</span> AS${esc(a.asn)} ${esc(a.holder||'')}</p>`).join('')}<p><span class="k">RPKI:</span> <strong style="color:${String(rt.rpki).startsWith('invalid')?'var(--red)':rt.rpki==='valid'?'var(--green)':'var(--sub)'}">${esc(rt.rpki||'n/a')}</strong></p>`;
+  const dnHTML=!dn?loading:dn.err?fail(dn.err):!dn.names.length?'<p class="none">No PTR record.</p>':`${dn.names.slice(0,3).map(n=>`<p>${esc(n)}</p>`).join('')}<p class="k" style="font-size:13px">${dn.fcrdns===true?'Forward-confirmed':dn.fcrdns===false?'Does not resolve back to this IP':'Forward check failed'}</p>`;
+  const locHTML=!g?loading:g.err?fail(g.err):`<p>${esc(where||'Unknown')}${g.cc?` <span class="k">(${esc(g.cc)})</span>`:''}</p>${g.asn?`<p><span class="k">ASN:</span> AS${esc(String(g.asn).replace(/^AS/i,''))}</p>`:''}${g.isp?`<p><span class="k">ISP:</span> ${esc(g.isp)}</p>`:''}${g.tz?`<p><span class="k">Time zone:</span> ${esc(g.tz)}</p>`:''}`;
+  const ownHTML=!o?loading:o.err?fail(o.err):`<p><strong>${esc(o.owner&&(o.owner.org||o.owner.name)||o.net||'Unknown')}</strong></p>${o.net?`<p><span class="k">Network:</span> ${esc(o.net)}${o.handle?` (${esc(o.handle)})`:''}</p>`:''}${o.cidr||o.range?`<p><span class="k">Range:</span> ${esc(o.cidr||o.range)}</p>`:''}${o.owner&&o.owner.addr?`<p><span class="k">Address:</span> ${esc(o.owner.addr)}</p>`:''}${o.rir?`<p><span class="k">Registry:</span> ${esc(o.rir)}${o.updated?` · updated ${esc(o.updated)}`:''}</p>`:''}`;
+  const ab=o&&!o.err&&o.abuse;
+  const abHTML=!o?loading:o.err?fail(o.err):ab?`${ab.name?`<p>${esc(ab.name)}</p>`:''}${ab.email?`<p><a href="mailto:${esc(ab.email)}">${esc(ab.email)}</a></p>`:''}${ab.phone?`<p>${esc(ab.phone)}</p>`:''}${!ab.email&&!ab.phone?'<p class="none">Listed without email or phone.</p>':''}`:'<p class="none">No abuse contact in the registry record.</p>';
+  const flags=verdict(r);
+  el.innerHTML=`<div class="top"><span class="ip">${esc(r.ip)}</span><span class="where">${esc(where)}</span><span class="state">${r.done?`<a href="https://rdap.org/ip/${encodeURIComponent(r.ip)}">Raw RDAP</a>`:'<span class="spin"></span>Looking up…'}</span></div>
+  ${flags.length?`<div class="verdict">${flags.map(([c,t])=>`<span class="flag ${c}">${esc(t)}</span>`).join('')}</div>`:''}
+  <div class="grid">${sec('Open ports',portsHTML,true)}${p&&!p.err?sec(`Known CVEs (${p.vulns.length})`,p.vulns.length?cveHTML(r.cves,r.allC):`<p class="none">${p.ports.length?'No known CVEs matched to the detected services.':'None: Shodan has no service data for this IP, so there is nothing to match CVEs against.'}</p>`,true):''}${sec('Routing',rtHTML)}${sec('Reverse DNS',dnHTML)}${sec('Location',locHTML)}${sec('Owner',ownHTML)}${sec('Abuse contact',abHTML)}</div>`;
+  const m=el.querySelector('[data-all]');if(m)m.addEventListener('click',()=>{r.allC=true;render(r)});
+  lkGlobe();
+}
+
+async function lookup(r){
+  const run=(key,fn)=>fn(r.ip).then(v=>{r[key]=v}).catch(e=>{r[key]={err:e.message}}).finally(()=>render(r));
+  await Promise.all([
+    run('ports',ports).then(()=>r.ports&&!r.ports.err&&r.ports.vulns.length?cves(r.ports.vulns).then(v=>{r.cves=v}).catch(e=>{r.cves={err:e.message}}).finally(()=>render(r)):null),
+    run('routing',routing),run('rdns',rdns),run('geo',geo),run('rdap',rdap)]);
+  r.done=true;render(r);
+}
+
+async function copyText(btn,txt,label){try{await navigator.clipboard.writeText(txt);btn.textContent='Copied'}catch{btn.textContent='Copy failed'}setTimeout(()=>{btn.textContent=label},1800)}
+
+// ---------- CSV ----------
+function csv(){
+  const head=['ip','flags','open_ports','detected','hostnames','cves','kev_cves','max_cvss','prefix','origin_asn','rpki','ptr','country','city','isp','owner','network','cidr','registry','abuse_email','abuse_phone'];
+  const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  return [head.join(','),...results.map(r=>{
+    const p=r.ports&&!r.ports.err?r.ports:{},c=r.cves&&!r.cves.err?r.cves.list:[],rt=r.routing&&!r.routing.err?r.routing:{},dn=r.rdns&&!r.rdns.err?r.rdns:{},g=r.geo&&!r.geo.err?r.geo:{},o=r.rdap&&!r.rdap.err?r.rdap:{},a=o.abuse||{};
+    const mx=c.reduce((m,x)=>Math.max(m,x.cvss??0),0);
+    return [r.ip,verdict(r).map(x=>x[1]).join('; '),(p.ports||[]).join(' '),(p.cpes||[]).map(product).map(x=>x.name+(x.ver?' '+x.ver:'')).join('; '),(p.hostnames||[]).join(' '),(p.vulns||[]).join(' '),c.filter(x=>x.kev).map(x=>x.id).join(' '),mx||'',rt.prefix,(rt.asns||[]).map(x=>'AS'+x.asn).join(' '),rt.rpki,(dn.names||[]).join(' '),g.country,g.city,g.isp,o.owner&&(o.owner.org||o.owner.name)||'',o.net,o.cidr,o.rir,a.email,a.phone].map(q).join(',')})].join('\n');
+}
+$('csv').addEventListener('click',()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));
+  a.download='ip-lookup-'+new Date().toLocaleDateString('en-CA')+'.csv';document.body.appendChild(a);a.click();a.remove();
+});
+$('copy').addEventListener('click',()=>copyText($('copy'),csv(),'Copy CSV'));
+
+// ---------- run ----------
+function say(t,warn){const m=$('msg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(warn?' warn':'')}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const {pub,skipped}=parse($('ips').value);
+  if(!pub.length){say(skipped.length?`Only private or reserved addresses found (${skipped.slice(0,5).join(', ')}). Enter public IPs.`:'No IP addresses found. Paste one or more public IPs.',true);return}
+  const list=pub.slice(0,MAX),notes=[];
+  if(skipped.length)notes.push(`Skipped ${skipped.length} private/reserved: ${skipped.slice(0,5).join(', ')}${skipped.length>5?'…':''}.`);
+  if(pub.length>MAX)notes.push(`Only the first ${MAX} of ${pub.length} IPs are looked up.`);
+  say(notes.join(' '),notes.length>0);
+  try{history.replaceState(null,'','#'+list.join(','))}catch{}
+  if(globes['g-lookup'])setGlobe('g-lookup',{points:[]});
+  results.length=0;list.forEach((ip,i)=>results.push({ip,i}));
+  $('results').innerHTML=results.map(r=>`<article class="card" id="c${r.i}"></article>`).join('');
+  results.forEach(render);
+  $('go').disabled=true;$('csv').hidden=$('copy').hidden=true;
+  await pool(results,CONC,lookup);
+  $('go').disabled=false;$('csv').hidden=$('copy').hidden=false;
+});
+
+// ================= Route Check =================
+const APP='sourceapp=ip-lookup-page';
+const stat=(name,q)=>getJSON(`https://stat.ripe.net/data/${name}/data.json?${q}&${APP}`,25000).then(d=>(d&&d.data)||{});
+const asNames=new Map();
+function asName(a){if(!asNames.has(a))asNames.set(a,stat('as-overview','resource=AS'+a).then(d=>d.holder||'').catch(()=>''));return asNames.get(a)}
+function cleanPath(p){const out=[];for(const x of p||[]){const n=Number(x);if(Number.isInteger(n)&&n>0&&out[out.length-1]!==n)out.push(n)}return out}
+function suffixFrom(list,asn){
+  const counts=new Map();
+  for(const p of list){const i=p.indexOf(asn);if(i>=0){const k=p.slice(i).join(' ');counts.set(k,(counts.get(k)||0)+1)}}
+  let best=null;for(const [k,c] of counts)if(!best||c>best.c)best={k,c};
+  return best?{path:best.k.split(' ').map(Number),seen:best.c}:null;
+}
+async function endpoint(ip){
+  const d=await stat('prefix-overview','resource='+encodeURIComponent(ip));
+  return {ip,announced:!!d.announced,prefix:d.resource&&String(d.resource).includes('/')?d.resource:'',asns:(d.asns||[]).map(a=>a.asn)};
+}
+const stateCache=new Map();
+function bgpPaths(prefix){
+  if(!stateCache.has(prefix))stateCache.set(prefix,stat('bgp-state','resource='+encodeURIComponent(prefix)).then(d=>(d.bgp_state||[]).map(x=>cleanPath(x.path)).filter(p=>p.length)));
+  return stateCache.get(prefix);
+}
+async function upstreams(asn){
+  const d=await stat('asn-neighbours','resource=AS'+asn);
+  return (d.neighbours||[]).filter(n=>n.type==='left').sort((a,b)=>(b.power||0)-(a.power||0)).map(n=>n.asn);
+}
+async function asPath(from,to){
+  if(!from.asns.length)return {err:`Source ${from.ip} is not announced in BGP.`};
+  if(!to.announced||!to.prefix||!to.asns.length)return {err:`Destination ${to.ip} is not announced in BGP.`};
+  const s=from.asns[0];
+  if(to.asns.includes(s))return {path:[s],how:'same'};
+  const list=await bgpPaths(to.prefix);
+  if(!list.length)return {err:`No route collector data for ${to.prefix}.`};
+  let f=suffixFrom(list,s);
+  if(f)return {path:f.path,how:'direct',seen:f.seen,total:list.length};
+  for(const u of (await upstreams(s)).slice(0,10)){
+    f=suffixFrom(list,u);
+    if(f)return {path:[s,...f.path.filter(a=>a!==s)],how:'upstream',via:u,seen:f.seen,total:list.length};
+  }
+  return {err:`No collector sees a route from AS${s} or its upstreams to ${to.prefix}.`};
+}
+function compare(fwd,ret){
+  if(!fwd.path||!ret.path)return null;
+  const R=[...ret.path].reverse();
+  const same=fwd.path.length===R.length&&fwd.path.every((a,i)=>a===R[i]);
+  const fs=new Set(fwd.path),rs=new Set(R);
+  return {same,onlyF:fwd.path.filter(a=>!rs.has(a)),onlyR:R.filter(a=>!fs.has(a))};
+}
+
+// ---- Traceroute providers ----
+const keyStore={get(){try{return localStorage.getItem('atlas-key')||''}catch{return ''}},set(v){try{localStorage.setItem('atlas-key',v)}catch{}},del(){try{localStorage.removeItem('atlas-key')}catch{}}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function api(url,opt,who){
+  let r;
+  try{r=await fetch(url,opt)}catch{throw new Error(who+' blocked or offline')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){
+    const e=j.error||{};const d=e.message||e.detail||e.title||(e.errors&&JSON.stringify(e.errors))||'';
+    const err=new Error(r.status===429?who+' rate limit reached, try again later':(r.status===401||r.status===403)?who+' refused the request (check the key)':d||(who+' HTTP '+r.status));
+    err.status=r.status;throw err;
+  }
+  return j;
+}
+// Globalping: free, no key (250 tests/hour per visitor IP)
+const GP='https://api.globalping.io/v1/';
+async function gpTrace(from,to,onStep){
+  const locs=[...from.asns.slice(0,2).map(a=>({loc:{asn:a,limit:1},how:`in AS${a}`}))];
+  if(from.geo&&from.geo.cc)locs.push({loc:{country:from.geo.cc,limit:1},how:`in ${from.geo.cc} (no probe in the same AS)`});
+  let m=null,how='';
+  for(const l of locs){
+    try{m=await api(GP+'measurements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'traceroute',target:to.ip,locations:[l.loc],measurementOptions:{protocol:'ICMP'}})},'Globalping');how=l.how;break}
+    catch(e){if(e.status!==422&&e.status!==400)throw e}
+  }
+  if(!m)throw new Error('No Globalping probe found near '+from.ip);
+  for(let i=0;i<60;i++){
+    await sleep(i<5?800:1500);
+    onStep(`Globalping probe ${how}: tracing to ${to.ip}…`);
+    const j=await api(GP+'measurements/'+m.id,{},'Globalping');
+    if(j.status!=='in-progress'){
+      const res=(j.results||[])[0];if(!res)throw new Error('Globalping returned no result');
+      const p=res.probe||{},r=res.result||{};
+      if(r.status==='failed')throw new Error('Traceroute failed: '+String(r.rawOutput||'').split('\n')[0]);
+      return {provider:'Globalping',id:m.id,link:'https://globalping.io/?measurement='+m.id,
+        probe:{how,label:[p.city,p.country].filter(Boolean).join(', ')+(p.asn?` · AS${p.asn}`:'')+(p.network?` ${p.network}`:''),lat:p.latitude,lon:p.longitude},
+        hops:(r.hops||[]).map((h,k)=>{const rt=(h.timings||[]).map(t=>t.rtt).filter(x=>typeof x==='number');
+          return {n:k+1,ip:h.resolvedAddress||'',host:h.resolvedHostname&&h.resolvedHostname!==h.resolvedAddress?h.resolvedHostname:'',rtt:rt.length?Math.min(...rt):null}})};
+    }
+  }
+  throw new Error('Globalping timed out');
+}
+// RIPE Atlas: optional, needs the user's own key and credits
+const ATLAS='https://atlas.ripe.net/api/v2/';
+async function atlasProbe(ep){
+  const fam=ep.ip.includes(':')?'6':'4';
+  const pick=(j,how)=>{const p=(j.results||[])[0];return p?{id:p.id,how,lat:p.geometry&&p.geometry.coordinates[1],lon:p.geometry&&p.geometry.coordinates[0]}:null};
+  for(const a of ep.asns.slice(0,2)){const p=pick(await api(`${ATLAS}probes/?asn_v${fam}=${a}&status=1&is_public=true&page_size=5`,{},'RIPE Atlas'),`in AS${a}`);if(p)return p}
+  const cc=ep.geo&&ep.geo.cc;
+  if(cc){const p=pick(await api(`${ATLAS}probes/?country_code=${encodeURIComponent(cc)}&status=1&is_public=true&page_size=5`,{},'RIPE Atlas'),`in ${cc} (no probe in the same AS)`);if(p)return p}
+  throw new Error('No RIPE Atlas probe near '+ep.ip);
+}
+async function atlasTrace(key,from,to,onStep){
+  const probe=await atlasProbe(from);
+  onStep(`RIPE Atlas probe #${probe.id} ${probe.how}: tracing to ${to.ip}…`);
+  const m=await api(ATLAS+'measurements/',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Key '+key},
+    body:JSON.stringify({definitions:[{target:to.ip,af:to.ip.includes(':')?6:4,type:'traceroute',protocol:'ICMP',packets:3,description:'IP Toolkit route check'}],probes:[{type:'probes',value:String(probe.id),requested:1}],is_oneoff:true})},'RIPE Atlas');
+  const id=(m.measurements||[])[0];if(!id)throw new Error('RIPE Atlas did not start the traceroute');
+  for(let i=0;i<24;i++){
+    await sleep(5000);
+    onStep(`RIPE Atlas probe #${probe.id} ${probe.how}: waiting for results… ${(i+1)*5}s`);
+    const res=await api(`${ATLAS}measurements/${id}/results/?format=json`,{},'RIPE Atlas');
+    if(Array.isArray(res)&&res.length)return {provider:'RIPE Atlas',id,link:`https://atlas.ripe.net/measurements/${id}/`,
+      probe:{how:probe.how,label:'probe #'+probe.id,lat:probe.lat,lon:probe.lon},
+      hops:(res[0].result||[]).map(h=>{const ok=(h.result||[]).filter(x=>x.from);const rt=ok.map(x=>x.rtt).filter(x=>typeof x==='number');
+        return {n:h.hop,ip:ok[0]?ok[0].from:'',host:'',rtt:rt.length?Math.min(...rt):null}})};
+  }
+  throw new Error(`Timed out. Results may still arrive at atlas.ripe.net/measurements/${id}`);
+}
+async function annotate(hops){
+  const ips=[...new Set(hops.map(h=>h.ip).filter(ip=>ip&&!(ip.includes(':')?privateV6(ip):privateV4(ip))))];
+  const map=new Map();
+  await pool(ips,4,async ip=>{try{const d=await stat('network-info','resource='+encodeURIComponent(ip));map.set(ip,Number((d.asns||[])[0])||'')}catch{}});
+  hops.forEach(h=>{h.asn=map.get(h.ip)||''});
+}
+
+// ---- Traceroute analysis ----
+function km(a,b,c,d){const R=6371,t=x=>x*Math.PI/180,dl=t(c-a),dn=t(d-b);const h=Math.sin(dl/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function traceASes(t){const a=[];for(const h of t.hops)if(h.asn&&a[a.length-1]!==h.asn)a.push(h.asn);return a}
+function analyze(t,target,bgp){
+  const f=[];const hops=t.hops,resp=hops.filter(h=>h.rtt!=null);
+  const last=hops[hops.length-1];
+  const reached=!!last&&last.ip&&sameIP(last.ip,target.ip);
+  const endRtt=reached?last.rtt:null;
+  if(!reached)f.push(['i',`Destination didn't answer the traceroute. A firewall filtering ICMP is common, so this alone isn't a fault.`]);
+  // latency vs distance
+  const g=target.geo;
+  if(endRtt!=null&&g&&g.lat!=null&&t.probe.lat!=null){
+    const d=km(t.probe.lat,t.probe.lon,g.lat,g.lon),ideal=d/100; // ~200 km/ms in fibre, both ways
+    t.dist=Math.round(d);t.ideal=ideal;
+    if(endRtt>ideal*2.5+25)f.push(['o',`RTT ${endRtt.toFixed(0)} ms for about ${Math.round(d).toLocaleString()} km. A direct path would be near ${Math.max(1,ideal).toFixed(0)} ms, so traffic is likely taking a detour.`]);
+  }
+  // persistent latency jumps
+  for(let i=1;i<resp.length;i++){
+    const jump=resp[i].rtt-resp[i-1].rtt;
+    if(jump>=60){
+      const later=resp.slice(i).map(h=>h.rtt);
+      if(Math.min(...later)>=resp[i-1].rtt+jump*0.7){
+        f.push(['o',`Latency jumps ${jump.toFixed(0)} ms between hop ${resp[i-1].n} and hop ${resp[i].n}${resp[i].asn?` (into AS${resp[i].asn})`:''} and stays high. Usually a long-haul link, such as an ocean crossing, or congestion.`]);
+        break;
+      }
+    }
+  }
+  // loops
+  const seen=new Map();
+  for(const h of hops){if(!h.ip)continue;if(seen.has(h.ip)&&h.n-seen.get(h.ip)>1){f.push(['r',`Routing loop: ${h.ip} appears at hop ${seen.get(h.ip)} and again at hop ${h.n}.`]);break}seen.set(h.ip,h.n)}
+  // silent runs
+  let run=0,maxRun=0;for(const h of hops){run=h.ip?0:run+1;maxRun=Math.max(maxRun,run)}
+  if(maxRun>=5&&reached)f.push(['i',`${maxRun} hops in a row didn't reply. Routers often hide from traceroute, so this is informational.`]);
+  // compare with BGP AS path
+  const ta=traceASes(t);
+  if(bgp&&bgp.path&&ta.length>=2){
+    const extra=ta.filter(a=>!bgp.path.includes(a));
+    if(extra.length)f.push(['i',`Traceroute crosses ${extra.map(a=>'AS'+a).join(', ')}, which isn't in the BGP path. Often an internet exchange or a provider's other AS, but it can mean traffic isn't following the expected route.`]);
+  }
+  if(!f.some(x=>x[0]==='o'||x[0]==='r')&&reached)f.unshift(['g',`Path looks efficient${t.ideal!=null?`: ${endRtt.toFixed(0)} ms for about ${t.dist.toLocaleString()} km`:''}.`]);
+  return f;
+}
+function traceCompare(a,b){
+  if(!a||!b||!a.hops||!b.hops)return null;
+  const A=traceASes(a),B=traceASes(b).reverse();
+  if(A.length<2||B.length<2)return null;
+  const same=A.length===B.length&&A.every((x,i)=>x===B[i]);
+  return same?null:`Traceroutes cross different networks each way: forward ${A.map(x=>'AS'+x).join(' › ')}, return (reversed) ${B.map(x=>'AS'+x).join(' › ')}.`;
+}
+
+// ---- render ----
+const R={};
+function chain(ep1,path,ep2,other){
+  const otherSet=other?new Set(other):null;
+  return `<div class="chain"><div class="hop end"><b>${esc(ep1.ip)}</b><span>${esc(ep1.prefix||'not announced')}</span></div>`+
+    path.map(a=>`<span class="arr" aria-hidden="true">›</span><div class="hop${otherSet&&!otherSet.has(a)?' diff':''}"><b>AS${a}</b><span>${esc(R.names&&R.names.get(a)||'')}</span></div>`).join('')+
+    `<span class="arr" aria-hidden="true">›</span><div class="hop end"><b>${esc(ep2.ip)}</b><span>${esc(ep2.prefix||'not announced')}</span></div></div>`;
+}
+function howNote(p){
+  if(p.how==='same')return 'Both IPs are in the same AS, so traffic stays inside that network.';
+  if(p.how==='direct')return `Path selected by AS${p.path[0]} itself, seen at ${p.seen} of ${p.total} collector peers.`;
+  return `AS${p.path[0]} isn't visible at the collectors, so this is its upstream AS${p.via}'s path (seen at ${p.seen} of ${p.total} peers). Assumes AS${p.path[0]} sends this traffic via AS${p.via}.`;
+}
+const ICON={g:'flag g',o:'flag o',r:'flag r',i:'flag'};
+function flagList(fl){return `<ul class="an">${fl.map(([c,t])=>`<li><span class="${ICON[c]}">${{g:'OK',o:'Check',r:'Problem',i:'Note'}[c]}</span>${esc(t)}</li>`).join('')}</ul>`}
+function traceHTML(t,an){
+  if(!t)return '';
+  if(t.step)return `<p class="sub2">Traceroute</p><p class="note"><span class="spin" style="display:inline-block;vertical-align:-1px;margin-right:6px"></span>${esc(t.step)}</p>`;
+  if(t.err)return `<p class="sub2">Traceroute</p><p class="err">${esc(t.err)}</p>`;
+  const ases=traceASes(t);
+  return `<p class="sub2">Traceroute from ${esc(t.provider)} probe ${esc(t.probe.how)}${t.probe.label?` · ${esc(t.probe.label)}`:''} · <a href="${esc(t.link)}">measurement</a></p>
+  ${an&&an.length?`<p class="sub2" style="margin-top:12px">Analysis</p>${flagList(an)}`:''}
+  <table class="trace"><thead><tr><th>Hop</th><th>Address</th><th>AS</th><th style="text-align:right">RTT</th></tr></thead><tbody>${t.hops.map(h=>`<tr><td>${h.n}</td><td>${h.ip?esc(h.ip):'*'}${h.host?`<span class="hn">${esc(h.host)}</span>`:''}</td><td class="as">${h.asn?'AS'+esc(h.asn):''}</td><td class="n">${h.rtt==null?'':h.rtt.toFixed(1)+' ms'}</td></tr>`).join('')}</tbody></table>
+  ${ases.length?`<p class="note">AS hops seen: ${ases.map(a=>'AS'+esc(a)).join(' › ')}</p>`:''}`;
+}
+function renderRoute(){
+  const {src,dst,fwd,ret,tf,tr}=R;if(!src)return;
+  rtGlobe();
+  const cmp=fwd&&ret?compare(fwd,ret):null;
+  const anF=tf&&tf.hops?analyze(tf,dst,fwd):null,anR=tr&&tr.hops?analyze(tr,src,ret):null;
+  let v='';
+  if(cmp)v+=cmp.same?'<span class="flag g">Symmetric at AS level</span>':
+    `<span class="flag o">Asymmetric routing</span>${cmp.onlyF.length?`<span class="flag">Forward only: ${cmp.onlyF.map(a=>'AS'+a).join(', ')}</span>`:''}${cmp.onlyR.length?`<span class="flag">Return only: ${cmp.onlyR.map(a=>'AS'+a).join(', ')}</span>`:''}`;
+  if(anF||anR){
+    const bad=[...(anF||[]),...(anR||[])].filter(x=>x[0]==='o'||x[0]==='r').length;
+    v+=bad?`<span class="flag ${[...(anF||[]),...(anR||[])].some(x=>x[0]==='r')?'r':'o'}">Possible non-optimal route: ${bad} finding${bad>1?'s':''}</span>`:(anF&&anR?'<span class="flag g">Traceroutes look efficient</span>':'');
+  }
+  const tc=traceCompare(tf,tr);
+  const card=(title,a,b,p,other,t,an)=>`<article class="card"><div class="dir"><h2>${title}</h2><span class="k">${esc(a.ip)} → ${esc(b.ip)}</span></div>
+    ${!p?'<p class="note"><span class="spin" style="display:inline-block;vertical-align:-1px;margin-right:6px"></span>Reading route collector data…</p>':p.err?`<p class="err">${esc(p.err)}</p>`:chain(a,p.path,b,other)+`<p class="note">${esc(howNote(p))}</p>`}${traceHTML(t,an)}</article>`;
+  $('rout').innerHTML=(v?`<div class="verdict" style="margin:0">${v}</div>`:'')+
+    (tc?`<p class="note" style="margin:0 4px">${esc(tc)}</p>`:'')+
+    card('Forward',src,dst,fwd,cmp&&!cmp.same&&ret&&ret.path?[...ret.path]:null,tf,anF)+
+    card('Return',dst,src,ret,cmp&&!cmp.same&&fwd&&fwd.path?fwd.path:null,tr,anR)+
+    `<p class="note" style="margin:0 4px">AS paths come from public BGP collectors. Paths inside an AS, and policies on more-specific prefixes, can still differ. Orange outline: an AS used in only one direction. Traceroute probes sit near each IP, not on it, so treat the analysis as a strong hint, not proof.</p>`;
+}
+function rsay(t,warn){const m=$('rmsg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(warn?' warn':'')}
+const oneIP=v=>{const {pub,skipped}=parse(v);return pub[0]||(skipped[0]?{priv:skipped[0]}:null)};
+const syncTrace=()=>{const on=$('rtr').checked;$('prov').hidden=!on;$('keyrow').hidden=!(on&&$('p-atlas').checked);if(!$('akey').value)$('akey').value=keyStore.get()};
+['rtr','p-gp','p-atlas'].forEach(i=>$(i).addEventListener('change',syncTrace));
+$('forget').addEventListener('click',()=>{keyStore.del();$('akey').value=''});
+$('swap').addEventListener('click',()=>{const a=$('rsrc').value;$('rsrc').value=$('rdst').value;$('rdst').value=a;if(R.src)$('rf').requestSubmit()});
+let runId=0;
+$('rf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const a=oneIP($('rsrc').value),b=oneIP($('rdst').value);
+  if(!a||!b){rsay('Enter one public IP in each box.',true);return}
+  if(a.priv||b.priv){rsay(`${(a.priv||b.priv)} is private or reserved. Use public IPs.`,true);return}
+  if(a===b){rsay('Source and destination are the same IP.',true);return}
+  if(a.includes(':')!==b.includes(':')){rsay('Use two IPv4 or two IPv6 addresses.',true);return}
+  const wantTrace=$('rtr').checked,useAtlas=wantTrace&&$('p-atlas').checked,key=$('akey').value.trim();
+  if(useAtlas&&!key){rsay('Add your RIPE Atlas API key, or choose Globalping.',true);return}
+  if(useAtlas)keyStore.set(key);
+  rsay('');
+  const id=++runId;
+  for(const k of ['src','dst','fwd','ret','tf','tr'])R[k]=null;
+  R.names=new Map();
+  try{history.replaceState(null,'','#route='+a+','+b)}catch{}
+  if(globes['g-route'])setGlobe('g-route',{points:[]});
+  R.src={ip:a};R.dst={ip:b};
+  $('rgo').disabled=true;renderRoute();
+  try{
+    const ep=async ip=>{const [x,g]=await Promise.all([endpoint(ip),geo(ip).catch(()=>null)]);x.geo=g;return x};
+    const [s,d]=await Promise.all([ep(a),ep(b)]);
+    if(id!==runId)return;
+    R.src=s;R.dst=d;renderRoute();
+    const tasks=[
+      asPath(s,d).catch(x=>({err:x.message})).then(p=>{if(id===runId){R.fwd=p;renderRoute()}}),
+      asPath(d,s).catch(x=>({err:x.message})).then(p=>{if(id===runId){R.ret=p;renderRoute()}})];
+    if(wantTrace){
+      const step=k=>msg=>{if(id===runId){R[k]={step:msg};renderRoute()}};
+      const go=(from,to,k)=>(useAtlas?atlasTrace(key,from,to,step(k)):gpTrace(from,to,step(k)))
+        .then(async t=>{await annotate(t.hops);return t}).catch(x=>({err:x.message})).then(t=>{if(id===runId){R[k]=t;renderRoute()}});
+      R.tf={step:'Finding a probe near '+s.ip+'…'};R.tr={step:'Finding a probe near '+d.ip+'…'};renderRoute();
+      tasks.push(go(s,d,'tf'),go(d,s,'tr'));
+    }
+    await Promise.all(tasks.slice(0,2));
+    const all=[...new Set([...(R.fwd&&R.fwd.path||[]),...(R.ret&&R.ret.path||[])])];
+    await pool(all,6,async n=>{R.names.set(n,await asName(n))});
+    if(id===runId)renderRoute();
+    await Promise.all(tasks);
+  }catch(x){rsay('Route check failed: '+x.message,true)}
+  finally{if(id===runId)$('rgo').disabled=false}
+});
+
+// ================= Shared copy helper for small buttons =================
+const copyBtn=(btn,txt)=>copyText(btn,txt,btn.textContent);
+
+// ================= Subnet Calculator =================
+const ip2n=s=>s.split('.').reduce((a,o)=>a*256+Number(o),0);
+const n2ip=n=>[n/16777216|0,(n/65536|0)%256,(n/256|0)%256,n%256].join('.');
+const pow2=k=>2**k;
+const lenMask=l=>pow2(32)-pow2(32-l);
+function maskLen(m){const n=ip2n(m);for(let l=0;l<=32;l++){if(lenMask(l)===n)return l;if(pow2(32-l)-1===n)return l}return -1}
+const isV4=s=>/^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(s);
+function isV6(s){if(!s.includes(':'))return false;try{new URL('http://['+s+']');return true}catch{return false}}
+function v4type(n){
+  const ip=n2ip(n),[a,b]=ip.split('.').map(Number);
+  if(a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168))return 'Private (RFC 1918)';
+  if(a===100&&b>=64&&b<=127)return 'Carrier-grade NAT (RFC 6598)';
+  if(a===127)return 'Loopback';if(a===169&&b===254)return 'Link-local';
+  if(a>=224&&a<=239)return 'Multicast';if(a>=240)return 'Reserved';if(a===0)return 'This network';
+  if((a===192&&b===0)||(a===198&&(b===18||b===19))||(a===198&&b===51)||(a===203&&b===0))return 'Documentation / test';
+  return 'Public';
+}
+function parseV4Net(t){
+  t=t.trim();let ip,l;
+  let m=t.match(/^([\d.]+)\s*\/\s*(\d{1,2})$/);
+  if(m){ip=m[1];l=+m[2]}
+  else if((m=t.match(/^([\d.]+)\s+([\d.]+)$/))){ip=m[1];if(!isV4(m[2]))return null;l=maskLen(m[2]);if(l<0)return {err:'That mask is not contiguous.'}}
+  else{ip=t;l=32}
+  if(!isV4(ip)||l>32)return null;
+  const n=ip2n(ip),size=pow2(32-l),net=Math.floor(n/size)*size;
+  return {v:4,ip:n,len:l,net,last:net+size-1,size};
+}
+// IPv6 with BigInt
+const B=BigInt;
+const v6n=s=>expand6(s).reduce((a,h)=>(a<<B(16))|B(parseInt(h,16)),B(0));
+function n6(n){
+  const g=[];for(let i=7;i>=0;i--)g.push(((n>>B(i*16))&B(0xffff)).toString(16));
+  let bs=-1,bl=0;for(let i=0;i<8;){if(g[i]==='0'){let j=i;while(j<8&&g[j]==='0')j++;if(j-i>bl&&j-i>1){bs=i;bl=j-i}i=j}else i++}
+  if(bs<0)return g.join(':');
+  return (g.slice(0,bs).join(':')+'::'+g.slice(bs+bl).join(':'));
+}
+function parseV6Net(t){
+  const m=t.trim().match(/^([0-9a-f:]+)(?:\s*\/\s*(\d{1,3}))?$/i);if(!m||!isV6(m[1]))return null;
+  const l=m[2]==null?128:+m[2];if(l>128)return null;
+  const all=(B(1)<<B(128))-B(1),host=(B(1)<<B(128-l))-B(1),n=v6n(m[1]),net=n&(all^host);
+  return {v:6,len:l,net,last:net|host};
+}
+const fmtCount=k=>k<=53?Number(pow2(k)).toLocaleString():`2^${k}`;
+function vendLines(r){
+  const net=n2ip(r.net),mask=n2ip(lenMask(r.len)),wild=n2ip(pow2(32-r.len)-1),host=r.len===32,nm=host?`H_${net}`:`N_${net}_${r.len}`;
+  return [
+    ['Cisco ACL',host?`permit ip host ${net} any`:`permit ip ${net} ${wild} any`],
+    ['Cisco prefix-list',`ip prefix-list PL-NAME permit ${net}/${r.len}`],
+    ['FortiGate',`set subnet ${net} ${mask}`],
+    ['Palo Alto',`set address ${nm} ip-netmask ${net}/${r.len}`],
+    ['Check Point',host?`mgmt_cli add host name "${nm}" ip-address "${net}"`:`mgmt_cli add network name "${nm}" subnet "${net}" mask-length "${r.len}"`],
+  ];
+}
+let snCur=null;
+function snCalc(){
+  const t=$('sn').value;const r=t.includes(':')?parseV6Net(t):parseV4Net(t);
+  const msg=$('snmsg');
+  if(!r||r.err){msg.hidden=!t.trim();msg.textContent=r&&r.err||'Enter a subnet like 10.1.2.3/26, 10.1.2.3 255.255.255.192 or 2001:db8::/48.';$('snout').innerHTML='';$('snvend').hidden=true;snCur=null;snSplitOpts();return}
+  msg.hidden=true;snCur=r;
+  const st=(k,v)=>`<div class="stat"><span>${k}</span><b>${esc(v)}</b></div>`;
+  if(r.v===4){
+    const usable=r.len===32?1:r.len===31?2:r.size-2;
+    const first=r.len>=31?r.net:r.net+1,last=r.len>=31?r.last:r.last-1;
+    $('snout').innerHTML=st('Network',`${n2ip(r.net)}/${r.len}`)+st('Netmask',n2ip(lenMask(r.len)))+st('Wildcard',n2ip(pow2(32-r.len)-1))+
+      st('Broadcast',r.len>=31?'none':n2ip(r.last))+st('Usable range',`${n2ip(first)} – ${n2ip(last)}`)+st('Usable hosts',usable.toLocaleString()+(r.len===31?' (point-to-point)':''))+
+      st('Total addresses',r.size.toLocaleString())+st('Type',v4type(r.net));
+    $('snvend').hidden=false;
+    $('snvend').innerHTML='<div class="cardhead"><h2>Ready-to-paste</h2></div>'+vendLines(r).map(([k,v],i)=>`<div class="vline"><span>${k}</span><code id="vl${i}">${esc(v)}</code><button class="ghost sm" type="button" data-cp="vl${i}">Copy</button></div>`).join('');
+  }else{
+    $('snout').innerHTML=st('Network',`${n6(r.net)}/${r.len}`)+st('First address',n6(r.net))+st('Last address',n6(r.last))+st('Addresses',fmtCount(128-r.len))+
+      st('/64 subnets inside',r.len<=64?fmtCount(64-r.len):'none (smaller than /64)')+st('Type',/^fe[89ab]/i.test(n6(r.net))?'Link-local':/^f[cd]/i.test(n6(r.net))?'Unique local (private)':/^2001:db8/i.test(n6(r.net))?'Documentation':/^ff/i.test(n6(r.net))?'Multicast':'Global unicast');
+    $('snvend').hidden=false;
+    $('snvend').innerHTML='<div class="cardhead"><h2>Ready-to-paste</h2></div>'+[['FortiGate',`set ip6 ${n6(r.net)}/${r.len}`],['Cisco prefix-list',`ipv6 prefix-list PL-NAME permit ${n6(r.net)}/${r.len}`],['Palo Alto',`set address N6_${r.len} ip-netmask ${n6(r.net)}/${r.len}`]]
+      .map(([k,v],i)=>`<div class="vline"><span>${k}</span><code id="vl${i}">${esc(v)}</code><button class="ghost sm" type="button" data-cp="vl${i}">Copy</button></div>`).join('');
+  }
+  snSplitOpts();
+}
+function snSplitOpts(){
+  const r=snCur,sel=$('snsplit'),prev=sel.value;
+  if(!r){sel.innerHTML='';$('splitout').innerHTML='<p class="none">Enter a subnet above.</p>';return}
+  const max=r.v===4?32:128,opts=[];
+  for(let l=r.len+1;l<=Math.min(max,r.len+12);l++)opts.push(`<option value="${l}">/${l} · ${fmtCount(l-r.len)} subnets</option>`);
+  sel.innerHTML=opts.join('');
+  if(prev&&[...sel.options].some(o=>o.value===prev))sel.value=prev;
+  snSplit();
+}
+function snSplit(){
+  const r=snCur,l=+$('snsplit').value;
+  if(!r||!l){$('splitout').innerHTML='<p class="none">Nothing smaller to split into.</p>';return}
+  const cnt=Math.min(1024,2**(l-r.len)),out=[];
+  if(r.v===4){const sz=pow2(32-l);for(let i=0;i<cnt;i++)out.push(`${n2ip(r.net+i*sz)}/${l}`)}
+  else{const sz=B(1)<<B(128-l);for(let i=0;i<cnt;i++)out.push(`${n6(r.net+B(i)*sz)}/${l}`)}
+  $('splitout').innerHTML=out.map(x=>`<span class="chip">${esc(x)}</span>`).join('')+(2**(l-r.len)>1024?`<p class="legend" style="width:100%">Showing the first 1,024.</p>`:'');
+  $('splitout').dataset.txt=out.join('\n');
+}
+function range2cidr(a,b){
+  const out=[];
+  while(a<=b){let l=0;for(;l<=32;l++){const sz=pow2(32-l);if(a%sz===0&&a+sz-1<=b)break}out.push(`${n2ip(a)}/${l}`);a+=pow2(32-l)}
+  return out;
+}
+function snSummarize(){
+  const toks=$('sumin').value.split(/[\s,;]+/).filter(Boolean),items=[],bad=[];
+  for(let i=0;i<toks.length;i++){
+    let t=toks[i];
+    if(isV4(t)&&toks[i+1]&&isV4(toks[i+1])&&maskLen(toks[i+1])>=0&&/^(255|0)\./.test(toks[i+1])){t+=' '+toks[++i]}
+    const r=parseV4Net(t);if(r&&!r.err)items.push({t:`${n2ip(r.net)}/${r.len}`,a:r.net,b:r.last,orig:toks[i]});else bad.push(toks[i]);
+  }
+  if(!items.length){$('sumout').innerHTML='<p class="msg warn">No IPv4 subnets found.</p>';$('sumcopy').hidden=true;return}
+  items.sort((x,y)=>x.a-y.a||y.b-x.b);
+  const over=[];
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length&&items[j].a<=items[i].b;j++){
+    const x=items[i],y=items[j];
+    over.push(x.a===y.a&&x.b===y.b?`${x.t} is listed twice`:y.b<=x.b?`${y.t} is inside ${x.t}`:`${x.t} and ${y.t} partly overlap`);
+  }
+  const merged=[];for(const it of items){const m=merged[merged.length-1];if(m&&it.a<=m.b+1)m.b=Math.max(m.b,it.b);else merged.push({a:it.a,b:it.b})}
+  const res=merged.flatMap(m=>range2cidr(m.a,m.b));
+  $('sumout').innerHTML=`<p class="sub2">Summary: ${items.length} in, ${res.length} out</p><div class="listout" style="margin-top:8px">${res.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`+
+    `<p class="sub2">Overlaps</p>${over.length?`<ul class="an">${over.slice(0,50).map(o=>`<li><span class="flag o">Overlap</span>${esc(o)}</li>`).join('')}</ul>`:'<p class="note ok">No overlaps.</p>'}`+
+    (bad.length?`<p class="legend">Skipped ${bad.length} item${bad.length>1?'s that aren\'t':' that isn\'t'} an IPv4 subnet: ${esc(bad.slice(0,5).join(', '))}${bad.length>5?'…':''}</p>`:'');
+  $('sumout').dataset.txt=res.join('\n');$('sumcopy').hidden=false;
+}
+$('sn').addEventListener('input',snCalc);
+$('snsplit').addEventListener('change',snSplit);
+$('splitcopy').addEventListener('click',e=>copyBtn(e.currentTarget,$('splitout').dataset.txt||''));
+$('sumgo').addEventListener('click',snSummarize);
+$('sumcopy').addEventListener('click',e=>copyBtn(e.currentTarget,$('sumout').dataset.txt||''));
+$('snvend').addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(b)copyBtn(b,$(b.dataset.cp).textContent)});
+snCalc();
+
+// ================= IOC Extractor =================
+const NOT_TLD=new Set('exe dll sys txt log csv json xml html htm php asp aspx jsp js css ps1 psm1 bat cmd vbs sh py pl rb ini cfg conf tmp bak dat bin iso img msi lnk eml msg yml yaml md jar gz tar tgz rar 7z pdf doc docx xls xlsx xlsm ppt pptx png jpg jpeg gif bmp svg ico webp mp3 mp4 wav avi db sqlite pcap pcapng evtx'.split(' '));
+function refang(t){
+  return t.replace(/\[\s*\.\s*\]|\(\s*\.\s*\)|\{\s*\.\s*\}|\[dot\]|\(dot\)/gi,'.').replace(/\bhxxp(s?)/gi,'http$1').replace(/\bfxp/gi,'ftp')
+    .replace(/\[\s*:\s*\]/g,':').replace(/\[\s*@\s*\]|\[at\]|\(at\)/gi,'@').replace(/\[\/\]/g,'/').replace(/:\/\/\s+/g,'://');
+}
+const defang={
+  ip:s=>s.replace(/\./g,'[.]'),dom:s=>s.replace(/\./g,'[.]'),
+  url:s=>s.replace(/^http/i,'hxxp').replace(/^ftp/i,'fxp').replace(/\./g,'[.]'),mail:s=>s.replace('@','[@]').replace(/\./g,'[.]'),none:s=>s};
+const uniq=a=>[...new Map(a.map(x=>[x.toLowerCase(),x])).values()];
+function extract(raw,withPriv){
+  const t=refang(raw);
+  const urls=uniq((t.match(/\b(?:https?|ftp):\/\/[^\s"'<>`]+/gi)||[]).map(u=>u.replace(/[.,;:!?)\]}>'"]+$/,'')));
+  const mails=uniq(t.match(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}\b/g)||[]);
+  const sha256=uniq((t.match(/\b[a-f0-9]{64}\b/gi)||[]).map(x=>x.toLowerCase()));
+  const sha1=uniq((t.match(/\b[a-f0-9]{40}\b/gi)||[]).map(x=>x.toLowerCase()));
+  const md5=uniq((t.match(/\b[a-f0-9]{32}\b/gi)||[]).map(x=>x.toLowerCase()));
+  const cves=uniq((t.match(/\bCVE-\d{4}-\d{4,7}\b/gi)||[]).map(x=>x.toUpperCase()));
+  const noMail=t.replace(/\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,24})\b/g,' $1 ');
+  const doms=uniq((noMail.match(/\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,23}\b/gi)||[])
+    .map(d=>d.toLowerCase()).filter(d=>!NOT_TLD.has(d.split('.').pop())&&!/^\d+(\.\d+)+$/.test(d)));
+  const {pub,skipped}=parse(t);
+  return [
+    {k:'ip4',title:'Public IPv4',items:pub.filter(x=>!x.includes(':')),df:'ip',type:'ipv4'},
+    {k:'ip6',title:'Public IPv6',items:pub.filter(x=>x.includes(':')),df:'ip',type:'ipv6'},
+    ...(withPriv?[{k:'priv',title:'Private / reserved IPs',items:skipped,df:'ip',type:'ip-private'}]:[]),
+    {k:'dom',title:'Domains',items:doms,df:'dom',type:'domain'},
+    {k:'url',title:'URLs',items:urls,df:'url',type:'url'},
+    {k:'mail',title:'Email addresses',items:mails,df:'mail',type:'email'},
+    {k:'sha256',title:'SHA-256',items:sha256,df:'none',type:'sha256'},
+    {k:'sha1',title:'SHA-1',items:sha1,df:'none',type:'sha1'},
+    {k:'md5',title:'MD5',items:md5,df:'none',type:'md5'},
+    {k:'cve',title:'CVE IDs',items:cves,df:'none',type:'cve'},
+  ];
+}
+let iocRes=null;
+function iocRender(){
+  if(!iocRes)return;
+  const df=$('iocdef').checked,groups=iocRes.filter(g=>g.items.length);
+  const total=groups.reduce((a,g)=>a+g.items.length,0);
+  $('iocout').innerHTML=total?groups.map(g=>{const vals=g.items.map(df?defang[g.df]:defang.none);
+    return `<article class="card"><div class="cardhead"><h2 style="font-size:17px">${g.title} <span class="k" style="font-weight:500">${g.items.length}</span></h2><button class="ghost sm" type="button" data-g="${g.k}">Copy</button></div><ul class="ioclist">${vals.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></article>`}).join('')
+    :'<p class="none" style="grid-column:1/-1">No indicators found.</p>';
+  const pubs=iocRes.filter(g=>g.k==='ip4'||g.k==='ip6').flatMap(g=>g.items);
+  $('iocsend').hidden=!pubs.length;$('iocsend').textContent=`Look up ${Math.min(pubs.length,MAX)} public IP${pubs.length===1?'':'s'}`;
+  $('ioccsv').hidden=!total;
+}
+$('iocgo').addEventListener('click',()=>{iocRes=extract($('iocin').value,$('iocpriv').checked);iocRender()});
+$('iocdef').addEventListener('change',iocRender);
+$('iocpriv').addEventListener('change',()=>{if(iocRes){iocRes=extract($('iocin').value,$('iocpriv').checked);iocRender()}});
+$('iocout').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const g=iocRes.find(x=>x.k===b.dataset.g);copyBtn(b,g.items.map($('iocdef').checked?defang[g.df]:defang.none).join('\n'))});
+$('iocsend').addEventListener('click',()=>{
+  const ips=iocRes.filter(g=>g.k==='ip4'||g.k==='ip6').flatMap(g=>g.items).slice(0,MAX);
+  $('ips').value=ips.join('\n');location.hash='lookup';view('lookup');$('f').requestSubmit();scrollTo(0,0);
+});
+$('ioccsv').addEventListener('click',()=>{
+  const q=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v,df=$('iocdef').checked;
+  const rows=['type,value',...iocRes.flatMap(g=>g.items.map(v=>`${g.type},${q((df?defang[g.df]:defang.none)(v))}`))];
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));
+  a.download='iocs-'+new Date().toLocaleDateString('en-CA')+'.csv';document.body.appendChild(a);a.click();a.remove();
+});
+
+// ================= Global Ping (Globalping) =================
+const PLOC=[['Worldwide',null],['North America','North America'],['South America','South America'],['Europe','Europe'],['Middle East','Middle East'],['India','India'],['Asia','Asia'],['Oceania','Oceania'],['Africa','Africa']];
+let ptype='ping',psel=new Set(['Worldwide']);
+function drawLocs(){$('ploc').innerHTML=PLOC.map(([n])=>`<button type="button" aria-pressed="${psel.has(n)}" data-l="${esc(n)}">${esc(n)}</button>`).join('')}
+drawLocs();
+$('ploc').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const n=b.dataset.l;
+  if(n==='Worldwide'){psel=new Set(['Worldwide'])}else{psel.delete('Worldwide');psel.has(n)?psel.delete(n):psel.add(n);if(!psel.size)psel.add('Worldwide')}
+  drawLocs()});
+$('ptype').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;ptype=b.dataset.t;
+  $('ptype').querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b))});
+function psay(t,warn){const m=$('pmsg');m.hidden=!t;m.textContent=t||'';m.className='msg'+(warn?' warn':'')}
+function ptarget(v){
+  v=v.trim();if(!v)return null;
+  let u=null;try{if(/^[a-z]+:\/\//i.test(v))u=new URL(v)}catch{}
+  if(u)return {host:u.hostname.replace(/^\[|\]$/g,''),proto:u.protocol==='http:'?'HTTP':'HTTPS',port:u.port?+u.port:null,path:u.pathname||'/',query:u.search.slice(1)};
+  const h=v.replace(/\/.*$/,'');
+  if(isV4(h)||isV6(v)||/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,23}$/i.test(h))return {host:isV6(v)?v:h,proto:'HTTPS',port:null,path:'/',query:''};
+  return null;
+}
+const median=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:null};
+function pRow(r){
+  const p=r.probe||{},x=r.result||{};
+  const loc=`<td class="loc">${esc([p.city,p.country].filter(Boolean).join(', ')||'Unknown')}<small>${esc(p.continent||'')}</small></td><td class="hide"><small class="k">AS${esc(p.asn||'')}</small><br>${esc(p.network||'')}</td><td class="rip">${x.resolvedAddress?`<code>${esc(x.resolvedAddress)}</code>`:''}${x.resolvedAddress&&R_IPS.has(x.resolvedAddress)?`<span class="ipt" style="background:${R_IPS.get(x.resolvedAddress)}"></span>`:''}</td>`;
+  if(x.status==='in-progress')return {html:`<tr>${loc}<td colspan="2"><span class="spin" style="display:inline-block"></span></td></tr>`,v:null,ok:null};
+  if(x.status==='failed'||x.status==='offline')return {html:`<tr>${loc}<td colspan="2" class="err">${esc(String(x.rawOutput||'Failed').split('\n').filter(Boolean).pop()||'Failed')}</td></tr>`,v:Infinity,ok:false};
+  if(ptype==='ping'){const s=x.stats||{};const ok=s.rcv>0;
+    return {html:`<tr>${loc}<td class="n">${ok?`<b>${(+s.avg).toFixed(1)} ms</b><div class="bar" data-v="${s.avg}"></div>`:'<span class="err">No reply</span>'}</td><td class="n">${s.loss!=null?(+s.loss).toFixed(0)+'% loss':''}</td></tr>`,v:ok?+s.avg:Infinity,ok};}
+  if(ptype==='mtr'){const hops=x.hops||[],last=hops[hops.length-1]||{},s=last.stats||{};const ok=s.rcv>0;
+    const worst=hops.reduce((w,h,i)=>{const l=h.stats&&h.stats.loss||0;return i<hops.length-1&&l>w.l?{l,i}:w},{l:0,i:-1});
+    return {html:`<tr>${loc}<td class="n">${ok?`<b>${(+s.avg).toFixed(1)} ms</b><div class="bar" data-v="${s.avg}"></div>`:'<span class="err">No reply</span>'}</td><td class="n">${s.loss!=null?(+s.loss).toFixed(0)+'% loss':''}<br><small class="k">${hops.length} hops</small></td></tr>
+      <tr><td colspan="5" style="border-top:0;padding-top:0"><details class="mtr"><summary>Hop details${worst.l>0?` · highest loss ${worst.l.toFixed(0)}% at hop ${worst.i+1}`:''}</summary><table class="trace"><tbody>${hops.map((h,i)=>{const hs=h.stats||{};return `<tr><td>${i+1}</td><td>${esc(h.resolvedAddress||'*')}${h.resolvedHostname&&h.resolvedHostname!==h.resolvedAddress?`<span class="hn">${esc(h.resolvedHostname)}</span>`:''}</td><td class="as">${(h.asn||[]).map(a=>'AS'+esc(a)).join(' ')}</td><td class="n">${hs.avg!=null&&hs.rcv?(+hs.avg).toFixed(1)+' ms':''}</td><td class="n">${hs.loss!=null?(+hs.loss).toFixed(0)+'%':''}</td></tr>`}).join('')}</tbody></table></details></td></tr>`,v:ok?+s.avg:Infinity,ok};}
+  const t=x.timings||{},code=x.statusCode,ok=code>=200&&code<400;
+  return {html:`<tr>${loc}<td class="n">${t.total!=null?`<b>${t.total} ms</b><div class="bar" data-v="${t.total}"></div>`:''}</td><td class="n"><b style="color:${ok?'var(--green)':'var(--red)'}">${esc(code||'')}</b> ${esc(x.statusCodeName||'')}<br><small class="k">${['dns','tcp','tls','firstByte'].filter(k=>t[k]!=null).map(k=>`${k==='firstByte'?'TTFB':k.toUpperCase()} ${t[k]}`).join(' · ')}</small></td></tr>`,v:ok?t.total:Infinity,ok};
+}
+const R_IPS=new Map(),IPCOL=['#0a84ff','#bf5af2','#ff9f0a','#30d158','#ff375f','#64d2ff','#ffd60a','#ac8e68','#5e5ce6','#66d4cf'];
+function pRender(m,target){
+  R_IPS.clear();for(const r of m.results||[]){const a=r.result&&r.result.resolvedAddress;if(a&&!R_IPS.has(a))R_IPS.set(a,IPCOL[R_IPS.size%IPCOL.length])}
+  const rows=(m.results||[]).map(pRow);
+  rows.sort((a,b)=>(b.v??-1)-(a.v??-1));
+  const done=rows.filter(r=>r.ok!==null),ok=done.filter(r=>r.ok),vals=ok.map(r=>r.v);
+  const max=Math.max(1,...vals);
+  const label={ping:'Avg RTT',mtr:'End-to-end',http:'Total time'}[ptype],label2={ping:'Loss',mtr:'Loss',http:'Status'}[ptype];
+  $('pout').innerHTML=`<div class="verdict" style="margin-top:22px">${done.length?`<span class="flag ${ok.length===done.length?'g':ok.length?'o':'r'}">Reachable from ${ok.length} of ${done.length} probes</span>`:''}${vals.length?`<span class="flag">Median ${median(vals).toFixed(0)} ms</span><span class="flag">Fastest ${Math.min(...vals).toFixed(0)} ms</span><span class="flag">Slowest ${Math.max(...vals).toFixed(0)} ms</span>`:''}${R_IPS.size&&!isV4(target)&&!isV6(target)?`<span class="flag ${R_IPS.size>1?'o':''}">Resolved to ${R_IPS.size} IP${R_IPS.size>1?'s':''}</span>`:''}${m.status==='in-progress'?'<span class="flag"><span class="spin" style="display:inline-block;vertical-align:-1px;margin-right:6px"></span>Running</span>':''}</div>
+  <article class="card" style="margin-top:14px"><div class="cardhead"><h2>${esc(ptype.toUpperCase())} ${esc(target)}</h2><a href="https://globalping.io/?measurement=${encodeURIComponent(m.id)}" style="font-size:14px">Open in Globalping</a></div>
+  <table class="ptable"><thead><tr><th>From</th><th class="hide">Network</th><th>Resolved to</th><th style="text-align:right">${label}</th><th style="text-align:right">${label2}</th></tr></thead><tbody>${rows.map(r=>r.html).join('')}</tbody></table>${R_IPS.size>1&&!isV4(target)&&!isV6(target)?`<p class="note">Each location got a different answer for ${esc(target)}, so the name uses geo-DNS or a CDN and every region talks to its nearest servers. Anycast IPs may show one location on the globe even when they're served locally.</p>`:''}</article>`;
+  pgGlobe(m);
+  $('pout').querySelectorAll('.bar').forEach(b=>{b.style.width=Math.max(2,Math.min(100,+b.dataset.v/max*100))+'%';b.style.marginLeft='auto'});
+}
+let pRun=0;
+$('pf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const tg=ptarget($('pt').value);
+  if(!tg){psay('Enter an IP address, hostname or URL.',true);return}
+  if(isV4(tg.host)&&privateV4(tg.host)||isV6(tg.host)&&privateV6(tg.host)){psay('Probes are on the internet, so they can only test public addresses.',true);return}
+  const custom=$('pcustom').value.split(',').map(x=>x.trim()).filter(Boolean);
+  const mags=custom.length?custom:[...psel].filter(n=>n!=='Worldwide');
+  const n=+$('pn').value;
+  const body={type:ptype,target:tg.host,limit:n,locations:mags.map(m=>({magic:m}))};
+  if(ptype==='ping')body.measurementOptions={packets:4};
+  if(ptype==='mtr')body.measurementOptions={packets:3,protocol:'ICMP'};
+  if(ptype==='http')body.measurementOptions={protocol:tg.proto,...(tg.port?{port:tg.port}:{}),request:{method:'HEAD',path:tg.path||'/',...(tg.query?{query:tg.query}:{})}};
+  psay('');const id=++pRun;$('pgo').disabled=true;
+  $('pout').innerHTML='<p class="note" style="margin-top:22px"><span class="spin" style="display:inline-block;vertical-align:-1px;margin-right:6px"></span>Starting the test…</p>';
+  try{
+    const m=await api(GP+'measurements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},'Globalping');
+    for(let i=0;i<80;i++){
+      await sleep(i<6?700:1200);
+      const j=await api(GP+'measurements/'+m.id,{},'Globalping');
+      if(id!==pRun)return;
+      pRender(j,tg.host);
+      if(j.status!=='in-progress')break;
+    }
+  }catch(x){if(id===pRun){$('pout').innerHTML='';psay(x.status===422?'No probes match those locations. Try a broader region.':x.message,true)}}
+  finally{if(id===pRun)$('pgo').disabled=false}
+});
+
+// ================= Globe (lazy-loaded) =================
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLOBE_JS='https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js';
+const TEX='https://cdn.jsdelivr.net/npm/three-globe@2.45.6/example/img/';
+const GVIEW={'g-home':'home','g-lookup':'lookup','g-route':'route','g-ping':'ping'};
+let globeLib=null;const globes={};
+function loadGlobe(){
+  if(!globeLib)globeLib=new Promise((res,rej)=>{
+    if(window.Globe)return res(window.Globe);
+    const sc=document.createElement('script');sc.src=GLOBE_JS;sc.onload=()=>window.Globe?res(window.Globe):rej(new Error('no Globe'));sc.onerror=()=>rej(new Error('load failed'));document.head.appendChild(sc);
+  });
+  return globeLib;
+}
+function hexA(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${Math.max(0,a).toFixed(3)})`}
+function getGlobe(id){
+  const box=$(id);box.hidden=false;
+  if(!globes[id])globes[id]=(async()=>{
+    const G=await loadGlobe(),el=box.querySelector('.gc');
+    const g=G({animateIn:!RM})(el)
+      .globeImageUrl(TEX+'earth-blue-marble.jpg').bumpImageUrl(TEX+'earth-topology.png').backgroundImageUrl(TEX+'night-sky.png')
+      .showAtmosphere(true).atmosphereColor('#6ab7ff').atmosphereAltitude(.18)
+      .pointLat('lat').pointLng('lon').pointColor('c').pointAltitude(.012).pointRadius(.5).pointLabel(d=>d.label||'')
+      .onPointClick(d=>d.onClick&&d.onClick())
+      .ringLat('lat').ringLng('lon').ringColor(d=>t=>hexA(d.c,1-t)).ringMaxRadius(3.2).ringPropagationSpeed(2).ringRepeatPeriod(RM?0:1500)
+      .arcStartLat('sl').arcStartLng('sn').arcEndLat('el').arcEndLng('en').arcColor('c').arcStroke(.55)
+      .arcDashLength(.5).arcDashGap(.12).arcDashAnimateTime(RM?0:2400).arcAltitudeAutoScale(.35).arcLabel(d=>d.label||'');
+    const size=()=>{if(el.clientWidth)g.width(el.clientWidth).height(el.clientHeight)};size();
+    const ro=new ResizeObserver(size);ro.observe(el);
+    const c=g.controls();c.autoRotate=!RM;c.autoRotateSpeed=.35;c.addEventListener('start',()=>{c.autoRotate=false});
+    const w=box.querySelector('.gwait');if(w)w.remove();
+    g.__id=id;return g;
+  })().catch(()=>{const w=box.querySelector('.gwait');if(w)w.textContent="Globe couldn't load. Check your connection.";return null});
+  return globes[id];
+}
+function centre(pts){
+  let x=0,y=0,z=0;for(const p of pts){const la=p.lat*Math.PI/180,lo=p.lon*Math.PI/180;x+=Math.cos(la)*Math.cos(lo);y+=Math.cos(la)*Math.sin(lo);z+=Math.sin(la)}
+  const n=pts.length,lat=Math.atan2(z/n,Math.hypot(x/n,y/n))*180/Math.PI,lon=Math.atan2(y/n,x/n)*180/Math.PI;
+  const spread=Math.max(0,...pts.map(p=>km(lat,lon,p.lat,p.lon)));
+  return {lat,lng:lon,altitude:spread>6000?2.6:spread>2500?2.1:spread>800?1.6:1.3};
+}
+async function setGlobe(id,{points=[],arcs=[],key=''}){
+  const g=await getGlobe(id);if(!g)return;
+  g.pointsData(points).ringsData(points.filter(p=>p.ring)).arcsData(arcs);
+  if(points.length&&g.__key!==key){g.__key=key;g.controls().autoRotate=false;g.pointOfView(centre(points),RM?0:1400)}
+}
+function pauseGlobes(v){for(const [id,p] of Object.entries(globes))p.then(g=>{if(!g)return;GVIEW[id]===v?g.resumeAnimation():g.pauseAnimation()})}
+const tip=(a,b)=>`<div class="gtip"><b>${esc(a)}</b>${b?'<br>'+esc(b):''}</div>`;
+
+// IP Lookup globe
+let lkT=0;
+function lkGlobe(){
+  clearTimeout(lkT);lkT=setTimeout(()=>{
+    const pts=results.filter(r=>r.geo&&!r.geo.err&&r.geo.lat!=null).map(r=>{
+      const f=verdict(r),c=!r.done?'#8e8e93':f.some(x=>x[0]==='r')?'#ff453a':f.some(x=>x[0]==='o')?'#ff9f0a':'#30d158';
+      return {lat:+r.geo.lat,lon:+r.geo.lon,c,ring:true,label:tip(r.ip,[r.geo.city,r.geo.country].filter(Boolean).join(', ')+(f.length?' · '+f[0][1]:'')),
+        onClick:()=>{const el=$('c'+r.i);if(el)el.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'})}};
+    });
+    if(pts.length)setGlobe('g-lookup',{points:pts,key:results.map(r=>r.ip).join()+(results.every(r=>r.geo)?'+':'')});
+  },120);
+}
+// Route Check globe
+function rtGlobe(){
+  const {src,dst,tf,tr}=R;if(!src||!dst)return;
+  const sg=src.geo,dg=dst.geo,pts=[],arcs=[];
+  if(sg&&sg.lat!=null)pts.push({lat:+sg.lat,lon:+sg.lon,c:'#0a84ff',ring:true,label:tip(src.ip,'Source · '+[sg.city,sg.country].filter(Boolean).join(', '))});
+  if(dg&&dg.lat!=null)pts.push({lat:+dg.lat,lon:+dg.lon,c:'#bf5af2',ring:true,label:tip(dst.ip,'Destination · '+[dg.city,dg.country].filter(Boolean).join(', '))});
+  for(const [t,n] of [[tf,'Forward'],[tr,'Return']])if(t&&t.probe&&t.probe.lat!=null)pts.push({lat:+t.probe.lat,lon:+t.probe.lon,c:'#ffd60a',label:tip(n+' traceroute probe',t.probe.label||'')});
+  if(pts.length===0)return;
+  if(sg&&dg&&sg.lat!=null&&dg.lat!=null){
+    arcs.push({sl:+sg.lat,sn:+sg.lon,el:+dg.lat,en:+dg.lon,c:['#0a84ff','#bf5af2'],label:tip('Forward',src.ip+' → '+dst.ip)});
+    arcs.push({sl:+dg.lat,sn:+dg.lon,el:+sg.lat,en:+sg.lon,c:['#bf5af2','#0a84ff'],label:tip('Return',dst.ip+' → '+src.ip)});
+  }
+  setGlobe('g-route',{points:pts,arcs,key:src.ip+dst.ip});
+}
+// Global Ping globe
+const pgGeo=new Map();
+function pgGlobe(m){
+  const ips=[...new Set((m.results||[]).map(r=>r.result&&r.result.resolvedAddress).filter(Boolean))].slice(0,20);
+  for(const ip of ips)if(!pgGeo.has(ip)){pgGeo.set(ip,null);geo(ip).then(g=>{pgGeo.set(ip,g);pgGlobe(m)}).catch(()=>{})}
+  const pts=[],arcs=[];
+  for(const r of m.results||[]){
+    const p=r.probe||{},row=pRow(r);if(p.latitude==null)continue;
+    const c=row.ok===null?'#8e8e93':!row.ok||row.v>200?'#ff453a':row.v>80?'#ff9f0a':'#30d158';
+    const ip=r.result&&r.result.resolvedAddress,tg=ip&&pgGeo.get(ip);
+    const lbl=tip([p.city,p.country].filter(Boolean).join(', '),(row.ok===null?'running':row.ok?`${Number(row.v).toFixed(0)} ms`:'failed')+(ip?' · '+ip:''));
+    pts.push({lat:+p.latitude,lon:+p.longitude,c,label:lbl,ring:row.ok===false});
+    if(tg&&tg.lat!=null)arcs.push({sl:+p.latitude,sn:+p.longitude,el:+tg.lat,en:+tg.lon,c:[hexA(c,.15),c],label:lbl});
+  }
+  for(const ip of ips){const g=pgGeo.get(ip);if(g&&g.lat!=null)pts.push({lat:+g.lat,lon:+g.lon,c:'#ffffff',ring:true,label:tip(ip,'Target · '+[g.city,g.country].filter(Boolean).join(', '))})}
+  if(pts.length)setGlobe('g-ping',{points:pts,arcs,key:m.id+ips.filter(i=>pgGeo.get(i)).length});
+}
+
+// ================= Your IP, Home, sidebar =================
+let me=null;
+async function myIP(){
+  try{
+    let d;
+    try{d=await getJSON('https://ipwho.is/');if(d.success===false)throw new Error()
+      ;me={ip:d.ip,city:d.city,region:d.region,country:d.country,cc:d.country_code,isp:d.connection&&(d.connection.isp||d.connection.org),asn:d.connection&&d.connection.asn,tz:d.timezone&&d.timezone.id,lat:d.latitude,lon:d.longitude}}
+    catch{d=await getJSON('https://api.ip.sb/geoip');me={ip:d.ip,city:d.city,region:d.region,country:d.country,cc:d.country_code,isp:d.isp||d.organization,asn:d.asn,tz:d.timezone,lat:d.latitude,lon:d.longitude}}
+  }catch{me=null}
+  if(!me||!me.ip){me=null;$('myipv').textContent='unavailable';$('hip').textContent='Unavailable';return}
+  $('myipv').textContent=me.ip;
+  $('myipw').textContent=[me.city&&me.cc?me.city+', '+me.cc:me.country,me.isp].filter(Boolean).join(' · ');
+  $('myip').title=`Your public IP: ${me.ip}${me.isp?' ('+me.isp+')':''}`;
+  $('myipc').hidden=false;
+  $('hip').textContent=me.ip;
+  $('hdl').innerHTML=[['Version',me.ip.includes(':')?'IPv6':'IPv4'],['Location',[me.city,me.region,me.country].filter(Boolean).join(', ')],['ISP',me.isp],['ASN',me.asn?'AS'+String(me.asn).replace(/^AS/i,''):''],['Time zone',me.tz]]
+    .filter(x=>x[1]).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  homeGlobe();
+}
+function homeGlobe(){
+  if($('v-home').hidden)return;
+  const pts=me&&me.lat!=null?[{lat:+me.lat,lon:+me.lon,c:'#0a84ff',ring:true,label:tip(me.ip,'You · '+[me.city,me.country].filter(Boolean).join(', '))}]:[];
+  setGlobe('g-home',{points:pts,key:me?me.ip:''});
+}
+$('myipc').addEventListener('click',e=>copyText(e.currentTarget,me?me.ip:'','Copy'));
+$('hcopy').addEventListener('click',e=>copyText(e.currentTarget,me?me.ip:'','Copy'));
+$('hlook').addEventListener('click',()=>{if(!me)return;$('ips').value=me.ip;location.hash='lookup';view('lookup');$('f').requestSubmit();scrollTo(0,0)});
+$('sbt').addEventListener('click',()=>{const c=$('app').classList.toggle('collapsed');$('sbt').setAttribute('aria-pressed',c);try{localStorage.setItem('sb-collapsed',c?'1':'')}catch{}});
+try{if(localStorage.getItem('sb-collapsed')&&innerWidth>760){$('app').classList.add('collapsed');$('sbt').setAttribute('aria-pressed','true')}}catch{}
+myIP();
+
+// ================= Navigation =================
+const VIEWS={home:'Home',lookup:'IP Lookup',route:'Route Check',subnet:'Subnet Calculator',ioc:'IOC Extractor',ping:'Global Ping'};
+function view(v){
+  for(const k of Object.keys(VIEWS)){$('v-'+k).hidden=k!==v;const n=$('n-'+k);if(n){if(k===v)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')}}
+  document.title=v==='home'?'IP Toolkit':VIEWS[v]+' · IP Toolkit';
+  pauseGlobes(v);if(v==='home')homeGlobe();
+}
+function route(initial){
+  const h=decodeURIComponent(location.hash.slice(1));
+  if(h==='route'||h.startsWith('route=')){
+    view('route');
+    if(initial&&h.startsWith('route=')){const [a,b]=h.slice(6).split(',');$('rsrc').value=a||'';$('rdst').value=b||'';if(a&&b)$('rf').requestSubmit()}
+  }else if(VIEWS[h]){view(h)}
+  else if(!h){view('home')}
+  else{
+    view('lookup');
+    if(initial){$('ips').value=h.split(',').join('\n');$('f').requestSubmit()}
+  }
+}
+addEventListener('hashchange',()=>route(false));
+route(true);
+}
+</script>
+</body>
+</html>
