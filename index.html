@@ -216,6 +216,110 @@ details.mtr summary{cursor:pointer;color:var(--blue);font-size:13px}
 @media(max-width:600px){.vline{grid-template-columns:1fr auto}.vline span{grid-column:1/-1}.ptable .hide{display:none}.hint,.state{margin-left:0;width:100%}.cves .ep{display:none}
   .pair{grid-template-columns:1fr}.swap{justify-self:center;transform:rotate(90deg)}.trace td.as{display:none}}
 </style>
+<style id="liquid-glass">
+/* ================= Liquid Glass layer =================
+   VOICE: quick, trustworthy lookup bench for engineers
+   IDEA: Apple Liquid Glass: header, sidebar and tool cards float as frosted panes over a soft colour field; the globe stays a dark window
+   PICTURE: your-IP card and globe up top, glass tool tiles below; each tool opens with steps and a one-tap example
+   COLOUR and TYPE: system blue; SF / Segoe system type
+   LAYOUT: floating capsule header, glass sidebar, Help & glossary sheet shared with the other Field Notes tools */
+:root{--mute:var(--sub);--ink2:light-dark(#3a3a3c,#d1d1d6);--accent:var(--blue);--violet:light-dark(#8944ab,#bf5af2);--teal:light-dark(#0a8a9c,#40c8e0);--slate:#8e8e93;--amber:var(--orange);
+--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;--disp:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;--ease:cubic-bezier(.2,.8,.2,1);
+--bg:light-dark(#eef1f8,#05060a);
+--gl:light-dark(rgba(255,255,255,.56),rgba(38,38,44,.5));--gl2:light-dark(rgba(255,255,255,.74),rgba(46,46,52,.68));--gl3:light-dark(rgba(255,255,255,.42),rgba(255,255,255,.06));
+--fill:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.07));
+--glb:saturate(180%) blur(22px);
+--edge:inset 0 1px 0 light-dark(rgba(255,255,255,.95),rgba(255,255,255,.16)),inset 0 0 0 1px light-dark(rgba(255,255,255,.6),rgba(255,255,255,.08)),inset 0 -1px 0 light-dark(rgba(0,0,0,.04),rgba(0,0,0,.3));
+--lift:0 1px 1px light-dark(rgba(0,0,0,.04),rgba(0,0,0,.3)),0 12px 32px -12px light-dark(rgba(30,40,90,.2),rgba(0,0,0,.65));
+--lift2:0 2px 4px light-dark(rgba(0,0,0,.05),rgba(0,0,0,.3)),0 26px 54px -18px light-dark(rgba(30,40,90,.32),rgba(0,0,0,.8));
+--sheen:linear-gradient(160deg,light-dark(rgba(255,255,255,.6),rgba(255,255,255,.08)) 0%,transparent 36%)}
+@media(prefers-color-scheme:dark){:root{--bg:#05060a;--fill:rgba(255,255,255,.07)}}
+body{background:var(--bg)}
+.lg-amb{position:fixed;inset:-12vmax;z-index:-1;pointer-events:none;background:
+ radial-gradient(38vmax 30vmax at 12% 10%,light-dark(rgba(90,170,255,.55),rgba(10,90,255,.3)),transparent 70%),
+ radial-gradient(34vmax 28vmax at 88% 12%,light-dark(rgba(80,220,200,.42),rgba(0,170,160,.22)),transparent 70%),
+ radial-gradient(40vmax 32vmax at 80% 88%,light-dark(rgba(190,140,255,.45),rgba(120,60,255,.24)),transparent 70%),
+ radial-gradient(30vmax 26vmax at 16% 90%,light-dark(rgba(255,180,120,.4),rgba(255,120,40,.14)),transparent 70%);
+ animation:lgdrift 40s ease-in-out infinite alternate}
+@keyframes lgdrift{to{transform:translate3d(2vmax,-2vmax,0) scale(1.06)}}
+
+/* floating capsule header (was always dark) */
+header.top{top:10px;margin:10px 10px 0;height:58px;border-radius:22px;border:0;color:var(--ink);align-items:center;flex-wrap:nowrap;background-color:var(--gl2);background-image:var(--sheen);-webkit-backdrop-filter:var(--glb);backdrop-filter:var(--glb);box-shadow:var(--edge),var(--lift)}
+header.top .ttl span,header.top .myip .lab,header.top .myip .where{color:var(--sub)}
+header.top .tbtn{color:var(--ink);border-radius:99px}header.top .tbtn:hover{background:var(--gl3);box-shadow:var(--edge)}
+header.top #sbt{color:var(--blue)}
+header.top .myip{background:var(--gl3);box-shadow:var(--edge);color:var(--ink);border-radius:99px}
+header.top .myip button{background:var(--gl2);color:var(--ink);border-radius:99px;box-shadow:var(--edge)}
+.tile{border-radius:11px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -6px rgba(0,113,227,.8)}
+
+/* floating glass sidebar */
+.app{grid-template-columns:246px minmax(0,1fr);min-height:calc(100vh - 68px)}
+.side{top:80px;height:calc(100vh - 92px);height:calc(100dvh - 92px);margin:12px 0 12px 10px;border:0;border-radius:24px;background-color:var(--gl);background-image:var(--sheen);box-shadow:var(--edge),var(--lift);padding:20px 10px;overflow:auto;display:flex;flex-direction:column}
+.app.collapsed .side{margin:0;box-shadow:none}
+.nav a{border-radius:12px}.nav a:hover{background:var(--gl3)}
+.nav a[aria-current=page]{background:var(--blue);background-image:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,0) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 6px 14px -8px var(--blue)}
+.lg-snav{margin-top:14px;display:grid;gap:2px}.lg-snav h6{margin:6px 12px 4px;font:600 12px var(--sans);color:var(--sub)}
+.lg-snav a,.lg-snav button{display:flex;align-items:center;gap:10px;min-height:38px;padding:0 12px;border-radius:12px;color:var(--ink);text-decoration:none;font:500 14.5px var(--sans);background:transparent;box-shadow:none;width:100%;text-align:left}
+.lg-snav a:hover,.lg-snav button:hover{background:var(--gl3)}.lg-snav svg{width:18px;height:18px;flex:none;color:var(--sub)}.lg-snav small{margin-left:auto;color:var(--sub)}
+.sidefoot{position:static;margin:auto 12px 0;padding-top:16px}
+@media(max-width:760px){header.top{margin:8px 8px 0;top:8px;padding:0 8px 0 10px}header.top .ttl{display:none}header.top .tbtn{padding:0 9px}
+ .side{top:74px;margin:8px 8px 0;height:auto;border-radius:18px;padding:6px}.app.collapsed .side{margin:8px 8px 0;padding:6px}
+ .nav{background:transparent;padding:0}.nav a[aria-current=page]{background:var(--blue);color:#fff}.lg-snav{display:none}}
+
+/* glass surfaces */
+.box,.card,.tool,.stat,.how li,.lg-try{background-color:var(--gl);background-image:var(--sheen);-webkit-backdrop-filter:var(--glb);backdrop-filter:var(--glb);border:0;box-shadow:var(--edge),var(--lift)}
+.box,.card{border-radius:22px}.stat,.tool{border-radius:20px}
+.tool{background-image:var(--sheen),radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--blue) 14%,transparent),transparent 60%);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.tool:hover{transform:translateY(-3px);box-shadow:var(--edge),var(--lift2)}
+.tool i{background:var(--blue);color:#fff;border-radius:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -6px var(--blue)}
+.ipcard{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.15),0 18px 40px -16px rgba(0,80,200,.6);background-image:linear-gradient(160deg,rgba(255,255,255,.22),transparent 40%),linear-gradient(160deg,#0a84ff 0%,#0050c8 100%)}
+.ipcard button{box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.globe{border-radius:24px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),var(--lift)}
+.sec,.hop{background:var(--gl3);box-shadow:var(--edge)}
+.chip{background:var(--gl2);border:0;box-shadow:var(--edge)}
+textarea,input.big,.fld input,.keyrow input,select{background-color:light-dark(rgba(255,255,255,.62),rgba(0,0,0,.28));border:1px solid light-dark(rgba(0,0,0,.07),rgba(255,255,255,.08));box-shadow:inset 0 1px 2px light-dark(rgba(0,0,0,.05),rgba(0,0,0,.3))}
+.ghost,.swap,.chipsel button{background:var(--gl3);box-shadow:var(--edge)}
+.primary{background-image:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 18px -8px var(--blue)}
+.seg{background:var(--gl3);box-shadow:var(--edge);border-radius:99px}.seg button{border-radius:99px}
+.seg button[aria-checked=true]{background:light-dark(#fff,rgba(255,255,255,.2))}
+.how li{border-radius:16px}
+.lg-try{display:flex!important;align-items:center;gap:10px;flex-wrap:wrap}
+.lg-try::before{display:none!important}
+.lg-try button{min-height:34px;padding:0 14px;font-size:13.5px;background:var(--gl2);box-shadow:var(--edge);display:inline-flex;align-items:center;gap:6px}
+.lg-try svg{width:15px;height:15px}
+
+/* help & glossary sheet (shared with the other Field Notes tools) */
+.lg-sheet{position:fixed;inset:0;z-index:95;display:none;background:light-dark(rgba(20,24,40,.18),rgba(0,0,0,.5));backdrop-filter:blur(3px)}.lg-sheet.on{display:block}
+.lg-box{position:absolute;left:50%;top:6vh;transform:translateX(-50%);width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;background-color:var(--gl2);background-image:var(--sheen);-webkit-backdrop-filter:var(--glb);backdrop-filter:var(--glb);border-radius:28px;box-shadow:var(--edge),var(--lift2);padding:18px 20px}
+.lg-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}.lg-head h2{margin:0}.lg-head .sp{flex:1}.lg-x{width:34px;height:34px;min-height:34px;padding:0;display:grid;place-items:center;background:var(--gl3);box-shadow:var(--edge)}
+@media(max-width:600px){.lg-box{top:0;left:0;transform:none;width:100%;height:100dvh;max-height:100dvh;border-radius:0}}
+.lg-seg{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--gl3);box-shadow:var(--edge)}
+.lg-seg button{min-height:32px;padding:0 14px;background:transparent;font-size:14px}
+.lg-seg button[aria-selected=true]{background:light-dark(#fff,rgba(255,255,255,.2));box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.lg-body{overflow:auto;flex:1;min-height:0;margin:0 -8px;padding:2px 8px 4px}
+.lg-gtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.lg-gtools input{flex:1 1 220px;font:16px var(--sans);min-height:42px;padding:0 14px;border-radius:99px;color:var(--ink);background-color:light-dark(rgba(255,255,255,.7),rgba(0,0,0,.3));border:1px solid light-dark(rgba(0,0,0,.07),rgba(255,255,255,.08))}
+.lg-cats{display:flex;gap:6px;flex-wrap:wrap}.lg-cats button{min-height:32px;padding:0 12px;font-size:13px;background:var(--gl3);box-shadow:var(--edge)}
+.lg-cats button[aria-pressed=true]{background:var(--blue);color:#fff}
+.lg-term{border-radius:16px;margin:0 0 8px;background:var(--gl3);box-shadow:var(--edge)}
+.lg-term summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:46px}
+.lg-term summary::-webkit-details-marker{display:none}
+.lg-term summary b{font:600 15px var(--disp);white-space:nowrap}
+.lg-term summary small{color:var(--sub);font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-term summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg);transition:transform .2s;margin:0 4px}
+.lg-term[open] summary::after{transform:rotate(-135deg)}.lg-term[open] summary small{white-space:normal}
+.lg-term .d{padding:0 14px 12px;font-size:14.5px;line-height:1.55;color:var(--ink2)}.lg-term .d p{margin:0 0 8px}.lg-term .d button{min-height:34px;font-size:13.5px;background:var(--gl2);box-shadow:var(--edge)}
+.lg-term.hit{box-shadow:var(--edge),0 0 0 2px var(--blue)}
+.lg-tag{flex:none;font:500 11px var(--sans);padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--tc) 15%,transparent);color:var(--tc);white-space:nowrap}
+@media(max-width:520px){.lg-term summary small{display:none}}
+.lg-qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.lg-qc{border-radius:18px;padding:14px 16px;background:var(--gl3);box-shadow:var(--edge)}
+.lg-qc h3{font:600 16px var(--disp);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.lg-qc h3 .ic{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--blue);color:#fff;flex:none}.lg-qc h3 svg{width:16px;height:16px}
+.lg-qc ol,.lg-qc ul{margin:0;padding-left:20px;font-size:14px;line-height:1.5;color:var(--ink2)}.lg-qc li{margin:4px 0}.lg-qc li b{color:var(--ink);font-weight:600}
+.lg-qc .rw{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}.lg-qc button{min-height:34px;padding:0 14px;font-size:13.5px;background:var(--gl2);box-shadow:var(--edge)}.lg-qc button.pri{background:var(--blue);color:#fff}
+.lg-empty{padding:24px;text-align:center;color:var(--sub)}
+</style>
 </head>
 <body>
 <header class="top">
@@ -1313,6 +1417,98 @@ function route(initial){
     if(initial){$('ips').value=h.split(',').join('\n');$('f').requestSubmit()}
   }
 }
+
+/* ===== Help & glossary sheet (CyberJay Field Notes, Liquid Glass) ===== */
+function LGHelp(cfg){const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.body.insertAdjacentHTML('beforeend',`<div class="lg-sheet" id="lghelp" role="dialog" aria-modal="true" aria-label="Help and glossary"><div class="lg-box"><div class="lg-head"><h2>Help</h2><div class="lg-seg" role="tablist" aria-label="Help sections"><button role="tab" data-p="start">Quick start</button><button role="tab" data-p="glossary">Glossary</button></div><span class="sp"></span><button class="lg-x" data-x aria-label="Close">✕</button></div><div class="lg-body" id="lghb"></div></div></div>`);
+  const sh=document.getElementById('lghelp'),hb=document.getElementById('lghb');let P='start',CAT=[],Q='';
+  const start=()=>`<div class="lg-qs">${cfg.QS.map(([ic,t,steps,btns])=>`<div class="lg-qc"><h3><span class="ic">${ic}</span>${E(t)}</h3><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol>${btns&&btns.length?`<div class="rw">${btns.map(([l,a],i)=>`<button class="${i?'':'pri'}" data-ga="${E(a)}">${E(l)}</button>`).join('')}</div>`:''}</div>`).join('')}<div class="lg-qc"><h3><span class="ic">${cfg.icon('spark')}</span>Handy extras</h3><ul>${cfg.QX.map(([a,b])=>`<li><b>${a}</b>: ${b}</li>`).join('')}</ul><div class="rw"><button data-p="glossary">Open the glossary</button></div></div></div>`;
+  const gloss=()=>`<div class="lg-gtools"><input id="lgq" type="search" placeholder="Search terms…" value="${E(Q)}" aria-label="Search the glossary" spellcheck="false"><div class="lg-cats">${Object.entries(cfg.GC).map(([k,[l]])=>`<button data-gc="${k}" aria-pressed="${CAT.includes(k)}">${E(l)}</button>`).join('')}</div></div><div id="lgl"></div>`;
+  function list(open){const q=Q.toLowerCase().trim(),L=cfg.GLOSS.filter(([t,c,s,l])=>(!CAT.length||CAT.includes(c))&&(!q||(t+' '+s+' '+l).toLowerCase().includes(q)));const el=document.getElementById('lgl');
+    el.innerHTML=L.length?L.map(([t,c,s,l,g])=>{const[cl,col]=cfg.GC[c];const gl=g&&cfg.goLabel(g);return`<details class="lg-term${open===t?' hit':''}" style="--tc:var(--${col})"${open===t||(q&&L.length<=3)?' open':''}><summary><b>${E(t)}</b><small>${E(s)}</small><span class="lg-tag">${E(cl)}</span></summary><div class="d"><p>${E(s)} ${E(l)}</p>${gl?`<button data-ga="${E(g)}">${E(gl)}</button>`:''}</div></details>`}).join(''):`<div class="lg-empty">No terms match “${E(Q)}”.</div>`;
+    if(open){const h=el.querySelector('.hit');if(h)h.scrollIntoView({block:'center'})}}
+  function draw(open){sh.querySelectorAll('.lg-seg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.p===P));hb.innerHTML=P==='start'?start():gloss();if(P==='glossary')list(open)}
+  function open(p,term,cats){P=p||P;if(cats){CAT=cats;Q=''}if(term){Q='';CAT=[]}draw(term);sh.classList.add('on');setTimeout(()=>{const i=document.getElementById('lgq');if(i&&!term&&matchMedia('(pointer:fine)').matches)i.focus()},40)}
+  const close=()=>sh.classList.remove('on');
+  sh.addEventListener('click',e=>{const t=e.target;let c;
+    if(t===sh||t.closest('[data-x]')){close();return}
+    if(c=t.closest('[data-p]')){P=c.dataset.p;draw();return}
+    if(c=t.closest('[data-gc]')){const k=c.dataset.gc;CAT=CAT.includes(k)?CAT.filter(x=>x!==k):[...CAT,k];c.setAttribute('aria-pressed',CAT.includes(k));list();return}
+    if(c=t.closest('[data-ga]')){close();cfg.act(c.dataset.ga)}});
+  sh.addEventListener('input',e=>{if(e.target.id==='lgq'){Q=e.target.value;list()}});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&sh.classList.contains('on')){e.stopPropagation();close()}},true);
+  if(location.hash==='#glossary')setTimeout(()=>open('glossary'),50);
+  addEventListener('hashchange',()=>{if(location.hash==='#glossary')open('glossary')});
+  return{open,close,items:q=>{const it=[['Help','Quick start guide',()=>open('start')],['Help','Glossary',()=>open('glossary')]];if(q&&q.trim())for(const[t,,s]of cfg.GLOSS)it.push(['Glossary',t,()=>open('glossary',t),s]);return it}}}
+
+/* ===== Liquid Glass layer: help & glossary, examples, field-tool links ===== */
+document.body.insertAdjacentHTML('afterbegin','<div class="lg-amb" aria-hidden="true"></div>');
+const LGI={help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.9"/><path d="M12 17.2v.1"/>',book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+ spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',bolt:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',pin:'<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',pulse:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+ lookup:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',route:'<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',subnet:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+ ioc:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>',ping:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5"/>'};
+const lgi=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LGI[k]}</svg>`;
+const SAMPLE_IOC='ALERT 2026-12-09 14:22 UTC: outbound beacon from WS-114 (10.20.4.31) to 185.220.101[.]47:443\nURL: hxxps://update-check[.]example-cdn[.]net/a/b.php?id=7731\nDropped file SHA256 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae\nSender: billing@invoices-example[.]com  Related: CVE-2024-3400, second C2 45.155.205[.]233';
+const TRY={lookup:['Try with 8.8.8.8 and 1.1.1.1',()=>{$('ips').value='8.8.8.8\n1.1.1.1';$('f').requestSubmit()}],
+ route:['Try 1.1.1.1 → 9.9.9.9',()=>{$('rsrc').value='1.1.1.1';$('rdst').value='9.9.9.9';$('rf').requestSubmit()}],
+ subnet:['Try 172.16.0.0/22',()=>{$('sn').value='172.16.0.0/22';$('sn').dispatchEvent(new Event('input',{bubbles:true}))}],
+ ioc:['Try a sample alert',()=>{$('iocin').value=SAMPLE_IOC;$('iocgo').click()}],
+ ping:['Fill in 1.1.1.1',()=>{$('pt').value='1.1.1.1';$('pt').focus()}]};
+for(const[k,[l]]of Object.entries(TRY)){const o=document.querySelector(`#v-${k} .how`);if(o)o.insertAdjacentHTML('beforeend',`<li class="lg-try"><button type="button" data-try="${k}">${lgi('bolt')}${esc(l)}</button><button type="button" data-lgh="glossary" data-cat="${k}">${lgi('book')}Terms</button></li>`)}
+const GC={own:['Ownership & routing','blue'],exp:['Exposure & CVEs','red'],sub:['Subnetting','green'],ioc:['Threat intel','violet'],test:['Testing','teal'],tool:['This toolkit','slate']};
+const CATOF={lookup:['own','exp'],route:['own','test'],subnet:['sub'],ioc:['ioc'],ping:['test']};
+const GLOSS=[
+['Public vs private IP','own','Public IPs are routed on the internet; private ones (10/8, 172.16/12, 192.168/16) are not.','Lookups only work for public addresses. 100.64.0.0/10 is carrier-grade NAT space: also not reachable from the internet.','lookup'],
+['ASN','own','Autonomous System Number: identifies a network operator.','Every public prefix is announced by an AS. The AS tells you whose network an IP is in, and who to contact about it.','lookup'],
+['BGP prefix','own','The block of addresses announced on the internet that contains this IP.','For example 203.0.113.0/24. Shows how the owner advertises the range, which is not always how they use it internally.','lookup'],
+['Origin AS','own','The AS that announces the prefix.','Normally the owner or their ISP. An unexpected origin can mean a hijack or a misconfiguration.','lookup'],
+['RPKI','own','Cryptographic proof of which AS may announce a prefix.','Valid means a ROA matches the announcement; Invalid means it contradicts one and many networks will drop it; Not found means no ROA exists yet.','lookup'],
+['RDAP / WHOIS','own','The registry record of who holds an IP range.','RDAP is the modern, structured version of WHOIS. It gives the holder, country and contacts.','lookup'],
+['Abuse contact','own','The address the owner publishes for reporting attacks or misuse.','Use it to report scanning, phishing or compromised hosts on that network.','lookup'],
+['Reverse DNS (PTR)','own','The hostname an IP points back to.','Often reveals the provider, the location or the role (mail, vpn, static-pool). Anyone who controls the range can set it, so treat it as a hint.','lookup'],
+['AS path','own','The list of networks a route passes through, from BGP.','Read right to left: the origin AS is last. Shorter is not always faster, but it shows which carriers are involved.','route'],
+['Asymmetric routing','own','Traffic goes one way and returns a different way.','Normal on the internet, but it can break stateful firewalls and makes latency and loss harder to pin down.','route'],
+['Route collector','own','Public BGP listeners (RIPE RIS) that record what networks announce.','Route Check reads them through RIPEstat to show forward and return AS paths.','route'],
+['Open port','exp','A TCP or UDP port that answered when scanned.','Here it means what Shodan last saw, not a live scan. Check that the port really should be on the internet.','lookup'],
+['Management port exposure','exp','Admin interfaces such as SSH, RDP, Telnet or firewall GUIs reachable from the internet.','Flagged in red: these are among the most attacked services. Restrict them to trusted IPs or a VPN.','lookup'],
+['CPE','exp','A standard name for a product and version, e.g. cpe:/a:openbsd:openssh:8.9.','Used to match a service to known vulnerabilities.','lookup'],
+['CVE','exp','A public ID for a known vulnerability, e.g. CVE-2024-3400.','Matched here from product versions, so treat each as a lead to verify on the device.','lookup'],
+['CVSS','exp','Severity score from 0 to 10.','7.0 and above is high, 9.0 and above is critical. Severity is not the same as likelihood of attack.','lookup'],
+['EPSS','exp','Probability a CVE is exploited in the next 30 days.','From 0 to 1 (0% to 100%). A high EPSS on an exposed service is a strong reason to patch first.','lookup'],
+['KEV','exp','CISA\'s list of vulnerabilities known to be exploited in the wild.','A KEV flag means attackers are using it now. Treat it as urgent.','lookup'],
+['CIDR prefix','sub','Address/prefix notation, e.g. 10.1.2.0/26.','The number counts network bits. /24 = 256 addresses, /26 = 64, /30 = 4.','subnet'],
+['Netmask','sub','The prefix written as dotted decimal, e.g. 255.255.255.192.','Same thing as /26. Most firewall GUIs accept either.','subnet'],
+['Wildcard mask','sub','The inverse of the netmask, e.g. 0.0.0.63.','Used in Cisco ACLs and OSPF network statements: 0 bits must match, 1 bits are ignored.','subnet'],
+['Network & broadcast address','sub','The first and last addresses of an IPv4 subnet.','Neither can be given to a host, so a /24 has 254 usable addresses.','subnet'],
+['/31 and /32','sub','/31 has two usable addresses for point-to-point links; /32 is a single host.','/31 is defined in RFC 3021 and saves addresses on router links. /32 is used for loopbacks, host routes and objects.','subnet'],
+['Summarization','sub','Merging several subnets into the fewest larger ones.','10.0.0.0/24 and 10.0.1.0/24 become 10.0.0.0/23. Keeps routing tables and firewall objects small.','subnet'],
+['Overlap','sub','Two ranges that share addresses.','Overlaps break routing and VPN selectors. The Summarize box lists them.','subnet'],
+['IOC','ioc','Indicator of compromise: an IP, domain, URL, hash or email linked to an attack.','Extract them from alerts, then block, hunt or look them up.','ioc'],
+['Defang','ioc','Writing an IOC so it can\'t be clicked, e.g. 1.2.3[.]4 or hxxp://.','Safer for tickets and email. The extractor understands defanged input and can defang its output.','ioc'],
+['File hash','ioc','A fingerprint of a file: MD5 (32 hex), SHA-1 (40) or SHA-256 (64).','Search EDR or threat intel for it. SHA-256 is the one to prefer.','ioc'],
+['Ping','test','Sends ICMP echo requests and times the replies.','Many hosts block ICMP, so no reply does not always mean down. Try HTTP for web services.','ping'],
+['MTR','test','Traceroute and ping combined, run many times.','Shows loss and latency per hop. Loss at one middle hop only is usually ICMP rate limiting, not real loss.','ping'],
+['HTTP test','test','Fetches a URL and times DNS, connect, TLS and the first byte.','Shows whether a site is up from each region and where the time goes.','ping'],
+['Probe','test','A small volunteer-run machine that runs tests from its own network.','Globalping and RIPE Atlas both use them; pick locations or networks to test from.','ping'],
+['Globalping','test','A free public network of probes.','Used here for Global Ping and Route Check traceroutes. No key needed; about 250 tests per hour per visitor.','ping'],
+['RIPE Atlas','test','RIPE NCC\'s large probe network.','Needs your own API key and uses Atlas credits; gives more probe choice for Route Check traceroutes.','route'],
+['Latency & loss','test','How long replies take, and how many never come back.','Compare regions: high latency from one region only usually means a long or detoured path there.','ping'],
+['Shareable link','tool','Links that open a tool with inputs filled in.','…/#8.8.8.8,1.1.1.1 runs IP Lookup; …/#route=SRC,DST runs Route Check; #subnet, #ioc and #ping open those tools.'],
+['Passive lookup','tool','IP Lookup never sends packets to the target.','It reads public data sources only. Route Check and Global Ping do send test traffic, from public probes.']];
+const HELP=LGHelp({GC,GLOSS,icon:k=>lgi(k),
+ QS:[[lgi('lookup'),'Check an IP\'s exposure',['Open <b>IP Lookup</b> and paste up to 50 IPs, or any text containing them.','Read the flags first: red is a problem, orange needs checking.','Expand CVEs: <b>KEV</b> and high <b>EPSS</b> come first.','Download or copy the CSV for the ticket.'],[['Open IP Lookup','lookup']]],
+  [lgi('route'),'Compare forward and return paths',['Open <b>Route Check</b>, enter source and destination public IPs.','Turn on <b>Hop-by-hop traceroute</b> for real paths, not just BGP.','Look for detours, latency jumps and asymmetric paths.','Use the swap button to flip direction.'],[['Open Route Check','route']]],
+  [lgi('subnet'),'Subnet math and vendor lines',['Open <b>Subnet Calculator</b> and type a prefix or IP + mask.','Copy the line for Cisco, FortiGate, Palo Alto or Check Point.','<b>Split</b> a block, or <b>Summarize</b> a list and find overlaps.'],[['Open Subnet Calculator','subnet']]],
+  [lgi('ioc'),'Pull IOCs from an alert',['Open <b>IOC Extractor</b> and paste the alert, email or log.','Click <b>Extract</b>; defanged text is understood.','Defang for sharing, export CSV, or send public IPs to IP Lookup.'],[['Open IOC Extractor','ioc']]],
+  [lgi('ping'),'Test reachability worldwide',['Open <b>Global Ping</b> and enter an IP, hostname or URL.','Choose Ping, MTR or HTTP and where to test from.','Results arrive slowest first; the globe colours each probe.'],[['Open Global Ping','ping']]]],
+ QX:[['Your IP','the header shows your public IP; tap it on Home to look it up.'],['Shareable links','#IP,IP runs a lookup; #route=SRC,DST runs Route Check.'],['Privacy','Subnet and IOC tools run fully in your browser; lookups call public data sources directly.']],
+ goLabel:g=>VIEWS[g]?'Open '+VIEWS[g]:null,act:g=>{location.hash=g}});
+const route0=route;route=function(i){if(location.hash==='#glossary'){if(i)view('home');return}route0(i)};
+$('homebtn').insertAdjacentHTML('beforebegin',`<button class="tbtn" type="button" id="helpbtn" title="Quick start and glossary">${lgi('help')}<span class="tx">Help</span></button><a class="tbtn" href="https://realcyberjay-crypto.github.io/FortiGate_Health/" target="_blank" rel="noopener" title="FortiGate Health: live analyzer for your PuTTY log">${lgi('pulse')}<span class="tx">FortiGate Health</span></a>`);
+$('helpbtn').onclick=()=>HELP.open();
+document.querySelector('.side .nav').insertAdjacentHTML('afterend',`<div class="lg-snav"><h6>Help</h6><button type="button" data-lgh="start">${lgi('help')}Quick start</button><button type="button" data-lgh="glossary">${lgi('book')}Glossary</button>
+ <h6>Field tools</h6><a href="https://realcyberjay-crypto.github.io/Where_Am_I_Field_Toolkit/" target="_blank" rel="noopener">${lgi('pin')}Where Am I<small>↗</small></a><a href="https://realcyberjay-crypto.github.io/FortiGate_Health/" target="_blank" rel="noopener">${lgi('pulse')}FortiGate Health<small>↗</small></a></div>`);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-try]'),h=e.target.closest('[data-lgh]');if(t)TRY[t.dataset.try][1]();if(h)HELP.open(h.dataset.lgh,'',h.dataset.cat?CATOF[h.dataset.cat]:undefined)});
 addEventListener('hashchange',()=>route(false));
 route(true);
 }
